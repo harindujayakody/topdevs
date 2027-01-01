@@ -1,5 +1,5 @@
 export default `
-query($login: String!) {
+query($login: String!, $from: DateTime!) {
     user(login: $login) { databaseId
         login
         name
@@ -9,6 +9,7 @@ query($login: String!) {
         websiteUrl
         location
         followers { totalCount }
+        recent: contributionsCollection(from: $from) { hasAnyContributions }
         contributionsCollection {
             totalCommitContributions
             totalPullRequestContributions

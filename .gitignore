@@ -4,6 +4,9 @@ out/
 .wrangler/
 .dev.vars*
 .env*
+*.pem
+*.key
+*service-account*.json
 *.tsbuildinfo
 
 *.log

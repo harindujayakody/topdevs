@@ -5,6 +5,9 @@
   "compatibility_flags": [
     "nodejs_compat"
   ],
+  "cache": {
+    "enabled": true
+  },
   "assets": {
     "directory": "./out",
     "binding": "ASSETS"
@@ -14,6 +17,16 @@
       "binding": "DB",
       "database_name": "topdevs",
       "database_id": "826c96ac-ae53-49d5-bef7-1539037d81ff"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "JOIN_LIMIT",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
     }
   ],
   "triggers": {

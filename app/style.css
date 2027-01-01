@@ -317,7 +317,7 @@ dialog .avatar {
     width: 100%;
   }
   label:nth-child(2) {
-    flex: 1;
+    flex: 1 0 100%;
     min-width: 0;
   }
   input {

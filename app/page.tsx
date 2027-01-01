@@ -18,8 +18,10 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { BarChart, Bar, Tooltip, XAxis, ResponsiveContainer } from "recharts";
+const api = process.env.NEXT_PUBLIC_WORKER_URL || "";
 type Person = {
   source?: string;
+  dormant?: boolean;
   login: string;
   name?: string;
   avatar_url?: string;
@@ -82,31 +84,22 @@ export default function Home() {
     [status, say] = useState("Loading rankings…"),
     [search, find] = useState(""),
     [language, choose] = useState("All languages"),
+    [dormant, view] = useState(false),
     [metric, sort] = useState<Metric>("score"),
     [reverse, flip] = useState(false),
-    [modal, show] = useState<Person | string>(""),
-    [busy, wait] = useState(false),
-    [signed, sign] = useState(false);
+    [modal, show] = useState<Person | string>("");
   const dialog = useRef<HTMLDialogElement>(null);
   async function load() {
     try {
-      const api = process.env.NEXT_PUBLIC_WORKER_URL || location.origin;
-      const remote = api !== location.origin;
       const params = new URLSearchParams(location.search);
-      let msg = params.has("error") ? "GitHub sign-in failed." : "";
-      if (!remote && params.has("joined")) {
-        const r = await fetch("/api/enroll", { method: "POST" });
-        const a = (await r.json()) as { login: string; pending: boolean };
-        msg = r.ok
-          ? "Welcome, @" +
-            a.login +
-            (a.pending
-              ? "! Your stats are queued."
-              : "! Your profile is listed.")
-          : "Registration failed. Please sign in again.";
-      }
-      if (params.has("error") || params.has("joined"))
-        history.replaceState(null, "", "/");
+      const joined = params.get("joined");
+      const msg = params.has("error")
+        ? "GitHub sign-in failed. Please try again."
+        : joined
+          ? "Welcome! Your " +
+            (joined === "pending" ? "stats are queued." : "profile is listed.")
+          : "";
+      if (msg) history.replaceState(null, "", "/");
       const r = await fetch(api + "/api/board");
       if (!r.ok) throw Error();
       const data = (await r.json()) as {
@@ -118,15 +111,6 @@ export default function Home() {
       enable(data.ready);
       stamp(data.updated);
       say(msg);
-      if (params.has("start") && !remote) show("join");
-      if (data.ready && !remote)
-        sign(
-          !!(
-            (await (await fetch("/api/auth/get-session")).json()) as {
-              user?: unknown;
-            }
-          )?.user,
-        );
     } catch {
       say("Could not load the leaderboard. Please retry.");
     }
@@ -138,58 +122,22 @@ export default function Home() {
     if (modal) dialog.current?.showModal();
     else dialog.current?.close();
   }, [modal]);
-  async function login() {
-    const api = process.env.NEXT_PUBLIC_WORKER_URL;
-    if (api && api !== location.origin) {
-      location.assign(api + "/?start=1");
-      return;
-    }
-    wait(true);
-    try {
-      const r = await fetch(
-        "/api/auth/" + (signed ? "sign-out" : "sign-in/social"),
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(
-            signed
-              ? {}
-              : {
-                  provider: "github",
-                  callbackURL: location.origin + "/?joined=1",
-                  errorCallbackURL: location.origin + "/?error=login",
-                },
-          ),
-        },
-      );
-      if (!r.ok) throw Error();
-      if (signed) {
-        sign(false);
-        show("");
-        say("Signed out.");
-      } else location.assign(((await r.json()) as { url: string }).url);
-    } catch {
-      show("");
-      say("Sign-in request failed. Please try again.");
-    } finally {
-      wait(false);
-    }
-  }
-  useEffect(() => more(50), [search, language, metric, reverse]);
-  const max = Math.max(1, ...people.map(raw));
+  useEffect(() => more(50), [search, language, dormant, metric, reverse]);
+  const max = Math.max(1, ...people.filter((p) => !p.dormant).map(raw));
   const rows = people
+    .filter((p) => !!p.dormant === dormant)
     .map((p) => ({
       ...p,
       score:
         p.commits_this_year == null
           ? undefined
-          : Math.round((raw(p) * 1000) / max),
+          : Math.min(1000, Math.round((raw(p) * 1000) / max)),
     }))
     .sort(
       (a, b) =>
         raw(b) - raw(a) || Number(b.score != null) - Number(a.score != null),
     )
-    .map((p, i) => ({ ...p, rank: p.score == null ? 0 : i + 1 }));
+    .map((p, i) => ({ ...p, rank: dormant || p.score == null ? 0 : i + 1 }));
   const visible = rows
     .filter(
       (p) =>
@@ -232,17 +180,10 @@ export default function Home() {
           <Theme />
           <button
             className="primary"
-            onClick={() =>
-              signed ||
-              (ready &&
-                process.env.NEXT_PUBLIC_WORKER_URL &&
-                process.env.NEXT_PUBLIC_WORKER_URL !== location.origin)
-                ? login()
-                : show("join")
-            }
+            onClick={() => show("join")}
           >
             <GitBranch />
-            {signed ? "Sign out" : "Join with GitHub"}
+            Join with GitHub
           </button>
         </nav>
       </header>
@@ -286,6 +227,17 @@ export default function Home() {
               {["All languages", ...langs].map((l) => (
                 <option key={l}>{l}</option>
               ))}
+            </select>
+            <ChevronDown />
+          </label>
+          <label>
+            <select
+              aria-label="Filter by activity"
+              value={dormant ? "Dormant" : "Active"}
+              onChange={(e) => view(e.target.value === "Dormant")}
+            >
+              <option>Active</option>
+              <option>Dormant</option>
             </select>
             <ChevronDown />
           </label>
@@ -340,7 +292,7 @@ export default function Home() {
                 <span key={key}>
                   {key === "score" ? (
                     <strong className="score">
-                      {p.rank ? p.score?.toLocaleString("en-US") : "Pending"}
+                      {p.score?.toLocaleString("en-US") ?? "Pending"}
                     </strong>
                   ) : (
                     (p[key]?.toLocaleString("en-US") ?? "—")
@@ -368,7 +320,7 @@ export default function Home() {
         )}
         <footer>
           Showing {Math.min(limit, visible.length)} of {visible.length}{" "}
-          developers · {rows.filter((r) => !r.rank).length} pending stats{" "}
+          developers · {rows.filter((r) => r.score == null).length} pending stats{" "}
           <a href="https://github.com/ktauchathuranga/devrank-lk">
             Inspired by Ashen Chathuranga’s DevRank LK ↗
           </a>
@@ -392,9 +344,9 @@ export default function Home() {
               TopDevs repository.
             </p>
             {ready ? (
-              <button disabled={busy} className="primary" onClick={login}>
-                Continue with GitHub
-              </button>
+              <form method="post" action={api + "/api/join"}>
+                <button className="primary">Continue with GitHub</button>
+              </form>
             ) : (
               <p role="status">GitHub sign-in is coming soon.</p>
             )}
@@ -418,6 +370,11 @@ export default function Home() {
               Scores scale to 1,000 for the leader. Rank uses unrounded points.
               This measures public activity.
             </p>
+            <p>
+              People with no activity in the last 90 days move to the Dormant
+              list and are not ranked. They return after new activity, which we
+              check weekly, or right away by joining with GitHub.
+            </p>
           </>
         ) : typeof modal === "object" ? (
           <>
@@ -430,6 +387,7 @@ export default function Home() {
                   ? "Joined via GitHub"
                   : "Imported from DevRank LK"}
             </p>
+            {modal.dormant && <p>Dormant · No activity in the last 90 days</p>}
             <p>{modal.bio || "@" + modal.login}</p>
             <p>{modal.top_languages?.join(" · ")}</p>
             {modal.commits_this_year != null ? (
