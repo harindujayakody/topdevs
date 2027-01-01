@@ -214,9 +214,9 @@ export default {
   },
   async scheduled(_: ScheduledController, e: Env) {
     if (!e.GITHUB_TOKEN) return;
-    const row = await e.DB.prepare(
-      "SELECT login,gid FROM developers WHERE gid IS NOT NULL AND attempted < unixepoch()-86400 ORDER BY attempted,rowid LIMIT 1",
-    ).first<Entry>();
-    if (row) await refresh(e, row.login, row.gid);
+    const { results } = await e.DB.prepare(
+      "SELECT login,gid FROM developers WHERE gid IS NOT NULL AND attempted < unixepoch()-86400 ORDER BY attempted,rowid LIMIT 2",
+    ).all<Entry>();
+    await Promise.allSettled(results.map((row) => refresh(e, row.login, row.gid)));
   },
 };
