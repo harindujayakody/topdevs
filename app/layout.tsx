@@ -30,7 +30,7 @@ const site = "https://topdevs.web.app";
 const api = process.env.NEXT_PUBLIC_WORKER_URL || "";
 const title = "Sri Lankan Top Developers: Live GitHub Ranking | TopDevs";
 const description =
-  "See Sri Lanka’s top developers on GitHub. TopDevs ranks Sri Lankan developers by commits, pull requests and issues, with a new race every week.";
+  "See Sri Lanka’s top developers on GitHub. TopDevs ranks Sri Lankan developers by commits, pull requests, issues and reviews, in a new race every week.";
 export const metadata: Metadata = {
   metadataBase: new URL(site),
   title,

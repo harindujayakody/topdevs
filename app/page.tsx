@@ -66,11 +66,12 @@ const pick = (label: string, key: string, unit: string): Column => ({
 const commits = pick("Commits", "commits", "commits");
 const prs = pick("PRs", "prs", "PRs");
 const issues = pick("Issues", "issues", "issues");
+const reviews = pick("Reviews", "reviews", "reviews");
 const stars = pick("Stars", "stars", "stars");
 const followers = pick("Followers", "followers", "followers");
 const points = pick("Points", "points", "points");
 const yearly = [commits, prs, stars, followers];
-const weekly = [points, commits, prs, issues];
+const weekly = [points, commits, prs, issues, reviews];
 const allTime = [commits, prs, issues, stars, followers];
 const streak = [
   pick("Best", "best", "days in a row"),
@@ -589,9 +590,9 @@ export default function Home() {
           <div className="max-w-prose space-y-3">
             <p>
               TopDevs ranks Sri Lankan developers by their public commits, pull
-              requests and issues on GitHub. Everyone started from zero on 31
-              December 2026, and each week’s race adds to the ranking. All-time
-              lists also cover stars, followers and streaks.
+              requests, issues and code reviews on GitHub. Everyone started from
+              zero on 31 December 2026, and each week’s race adds to the
+              ranking. All-time lists also cover stars, followers and streaks.
             </p>
             <p>
               Most people were added from public GitHub data, so being here

@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   CircleDot,
+  MessageSquareCode,
   GitCommitHorizontal,
   GitPullRequest,
 } from "lucide-react";
@@ -91,6 +92,7 @@ const work = [
   ["commits", GitCommitHorizontal],
   ["pull requests", GitPullRequest],
   ["issues", CircleDot],
+  ["code reviews", MessageSquareCode],
 ] as const;
 // What earned this week's points.
 export function Gains({ week }: { week?: Entry["week"] }) {

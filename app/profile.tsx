@@ -109,7 +109,7 @@ function Points({ p, ranked }: { p: Person; ranked: number }) {
           )}
         </div>
       </div>
-      <ul className="mt-2 grid grid-cols-3 gap-x-2">
+      <ul className="mt-2 grid grid-cols-2 gap-x-2 sm:grid-cols-4">
         {parts.map((x) => (
           <li key={x.key}>
             <button

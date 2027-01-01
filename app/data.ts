@@ -11,11 +11,11 @@ export type Entry = {
   dormant?: boolean;
   rank?: number;
   was?: number | null;
-  // Commits, pull requests and issues since Monday, and the points they earned.
-  week?: [number, number, number];
+  // Commits, pull requests, issues and code reviews since Monday, and the points they earned.
+  week?: [number, number, number, number];
   gained?: number;
-  // The same three over every race so far, as far as the weekly limits let them count.
-  counted?: [number, number, number];
+  // The same four over every race so far, as far as the weekly limits let them count.
+  counted?: [number, number, number, number];
   // Weekly race points, this week and last.
   race?: [number, number];
 };
@@ -24,6 +24,7 @@ export type Person = Entry & {
   commits: number | null;
   prs: number | null;
   issues?: number;
+  reviews?: number;
 };
 export type Front = {
   ready: boolean;
@@ -38,6 +39,7 @@ export type Weekly = Entry & {
   commits: number;
   prs: number;
   issues: number;
+  reviews: number;
   points: number;
 };
 export type Weeks = {

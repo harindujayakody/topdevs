@@ -28,6 +28,7 @@
   --commits: #3fb950;
   --prs: #ab7df8;
   --issues: #f0883e;
+  --reviews: #4493f8;
   --stars: #e3b341;
   --followers: #4493f8;
   /* Medal metal is the same solid colour in both themes, always with ink on top. */
@@ -60,6 +61,7 @@
   --commits: #1f883d;
   --prs: #8250df;
   --issues: #bc4c00;
+  --reviews: #0969da;
   --stars: #bf8700;
   --followers: #0969da;
 }

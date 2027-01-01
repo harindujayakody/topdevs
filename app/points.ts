@@ -4,6 +4,7 @@ export const RULES = [
   { key: "commits", label: "Commits", each: 3, max: 200 },
   { key: "prs", label: "Pull requests", each: 5, max: 50 },
   { key: "issues", label: "Issues", each: 2, max: null },
+  { key: "reviews", label: "Code reviews", each: 3, max: 50 },
 ] as const;
 
 // Runs of days with a contribution, oldest day first.
