@@ -178,7 +178,7 @@ export function Graph({
   days.forEach((n, i) => {
     const at = i + skip;
     shades[n ? 1 + cut.filter((c) => n > c).length : 0] +=
-      `M${Math.floor(at / 7) * 10 + 1} ${(at % 7) * 10 + 1}h6v6h-6z`;
+      `M${Math.floor(at / 7) * 10 + 1} ${(at % 7) * 10}h6l1 1v6l-1 1h-6l-1-1v-6z`;
   });
   const width = Math.ceil((days.length + skip) / 7) * 10 - 2;
   function find(e: React.PointerEvent<SVGSVGElement>) {
@@ -204,15 +204,7 @@ export function Graph({
       }
     >
       {shades.map((d, i) => (
-        <path
-          key={i}
-          d={d}
-          fill={`var(--heat-${i})`}
-          stroke={`var(--heat-${i})`}
-          strokeWidth="2"
-          strokeLinejoin="round"
-          className="in-[.metal]:[paint-order:stroke]"
-        />
+        <path key={i} d={d} fill={`var(--heat-${i})`} />
       ))}
     </svg>
   );
