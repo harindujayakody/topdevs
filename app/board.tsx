@@ -237,7 +237,7 @@ export function Board({
                           ) : (
                             number(n)
                           )}
-                          {i === 0 && !!p.gained && !!p.was && (
+                          {i === 0 && !!p.gained && (
                             <span className="block text-xs font-bold text-up">
                               +{number(p.gained)}
                             </span>

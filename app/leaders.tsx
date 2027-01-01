@@ -77,9 +77,7 @@ function Leader({
               </span>
             </p>
             <p className="flex items-center gap-2 text-sm font-semibold">
-              {!!p.gained && !!p.was && (
-                <span>+{number(p.gained)} points this week</span>
-              )}
+              {!!p.gained && <span>+{number(p.gained)} points this week</span>}
               <Move now={place} was={p.was} solid />
             </p>
           </div>

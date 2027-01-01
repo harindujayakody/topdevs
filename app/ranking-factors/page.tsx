@@ -1,7 +1,7 @@
 import { ListOrdered } from "lucide-react";
 import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
-import { Brand, Footer } from "../frame";
+import { Brand, Footer, StarLink } from "../frame";
 import { number, RULES } from "../points";
 import { Factors } from "../rules";
 import Theme from "../theme";
@@ -94,10 +94,14 @@ export default function RankingFactors() {
       <header className="sticky top-0 z-40 border-b bg-background">
         <nav className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6">
           <Brand />
+          <StarLink />
           <Theme />
           <Button asChild variant="outline" className="font-semibold">
             <a href="/">
-              <ListOrdered /> See the ranking
+              <ListOrdered />
+              <span>
+                <span className="max-sm:sr-only">See the </span>ranking
+              </span>
             </a>
           </Button>
         </nav>

@@ -1,3 +1,6 @@
+import { Star } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
 // The parts every page shares.
 export function Brand() {
   return (
@@ -21,6 +24,19 @@ export function Brand() {
       />
       TopDevs
     </a>
+  );
+}
+export function StarLink() {
+  return (
+    <Button asChild variant="ghost" className="max-[374px]:hidden">
+      <a
+        href="https://github.com/harindujayakody/topdevs"
+        aria-label="Like it? Star us on GitHub"
+      >
+        <Star className="dark:text-gold" />
+        <span className="hidden md:inline">Like it? Star us</span>
+      </a>
+    </Button>
   );
 }
 export function Footer() {
