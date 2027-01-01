@@ -114,7 +114,7 @@ Sign-in stays off until all five are set.
 
 ## How it works
 
-The Worker reads rankings from D1 and refreshes them with two jobs, both running every minute. One fetches up to three profiles, pending people first. The other counts weekly activity in groups of up to 40, starting with finished weeks. Active profiles refresh at most once a day and dormant ones once a week. A full pass over 5,000 profiles takes about 28 hours.
+The Worker reads rankings from D1 and refreshes them with two jobs, both running every minute. One fetches two profiles, pending people first. The other counts weekly activity in groups of up to 40, starting with finished weeks. Active profiles refresh at most once a day and dormant ones once a week. A full pass over 6,400 profiles takes about 54 hours. Signing in updates that person's profile and points at once.
 
 | Public endpoint | Returns | Cached for |
 |---|---|---|

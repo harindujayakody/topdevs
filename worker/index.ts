@@ -5,7 +5,7 @@ import * as schema from "./schema";
 import query from "./query";
 import { claim, github, type Env } from "./github";
 import { board, dormant, everyone, person, records } from "./lists";
-import { countWeek, weeks } from "./weeks";
+import { countOne, countWeek, weeks } from "./weeks";
 import { streaks } from "../app/points";
 import ignored from "../data/ignored_repos.json";
 
@@ -178,11 +178,15 @@ async function enroll(e: Env, userId: string) {
   )
     .bind(login, id)
     .run();
+  // If this fails, the regular count picks them up within hours.
+  const counted = countOne(e, login, id).catch(console.error);
   try {
     await refresh(e, id);
     return "1&as=" + login;
   } catch {
     return "pending&as=" + login;
+  } finally {
+    await counted;
   }
 }
 export default {
