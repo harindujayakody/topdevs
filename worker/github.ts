@@ -7,9 +7,6 @@ export interface Env {
   GITHUB_CLIENT_SECRET: string;
   GITHUB_TOKEN: string;
 }
-// Keep in step with raw() in app/data.ts.
-export const SCORE =
-  "(profile->>'commits_this_year')*3+(profile->>'prs_this_year')*5+(profile->>'issues_this_year')*2+(profile->>'total_stars')*4+(profile->>'followers')";
 export const placeholder = "~";
 // GitHub handles can change hands, so look up the current one by numeric ID.
 export async function claim(e: Env, id: string): Promise<string> {

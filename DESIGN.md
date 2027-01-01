@@ -1,38 +1,40 @@
 # Design
 
-A scoreboard: graphite ground, neutral controls, and medal metal as the only loud colour. Tokens live in `app/style.css`.
+GitHub's darkest black, contribution green, and three solid sheets of medal metal. Tokens live in `app/style.css`.
 
 ## Colour
 
 | Token | Dark | Light | Use |
 |---|---|---|---|
-| background | #0d0f12 | #f5f6f8 | Page and dialogs |
-| card | #15181d | #ffffff | Table, inputs, podium base |
-| muted | #1b1f25 | #eceef2 | Hover, skeletons |
-| foreground / muted-foreground | #eef0f3 / #9aa3b0 | #14171c / #545d6a | Text |
-| gold / silver / bronze | #ecbd4f / #c3ccd7 / #dc955f | #855c00 / #4f5a67 / #934a17 | Places 1 to 3 only |
-| up / down | #55cf92 / #f58078 | #0b7445 / #b42c25 | Rank movement only |
-| heat | #43c383 | #17975a | Activity calendar only |
+| background | #010409 | #ffffff | Page |
+| card | #0d1117 | #ffffff | Tables, inputs, dialogs |
+| muted | #151b23 | #f6f8fa | Table heads, hover, profile header |
+| border | #3d444d | #d1d9e0 | Every edge, instead of shadows |
+| foreground / muted-foreground | #f0f6fc / #9198a1 | #1f2328 / #59636e | Text |
+| primary | #238636 | #1f883d | Join and Continue only |
+| up / down | #3fb950 / #ff7b72 | #13692b / #b81e29 | Places and points gained or lost |
+| tab | #f78166 | #fd8c73 | Active tab underline |
+| heat 0 to 4 | GitHub's contribution scale | GitHub's contribution scale | Graphs, week strip, confetti |
+| gold / silver / bronze | #f2c14b / #c8d1dc / #e09a62 | same | Places 1 to 3 only |
 
-`.place-1`, `.place-2` and `.place-3` set `--metal`. `.medal` paints a card with it. Primary buttons are neutral, never coloured. Confetti may reuse these colours.
-
-The logo keeps its own mint and is the only mint on the page. Do not recolour it.
+Metal is always a flat, solid fill with `--ink` (#0d1117) on top, in both themes. `.place-1` to `.place-3` choose it, `.metal` paints a panel, and `.metal-row` tints a table row when a list is filtered or sorted another way. No gradients or glow.
 
 ## Type
 
-- Poppins 600: headings and names on podium cards.
+- Poppins 700 and 800: headings, and names on metal.
 - Inter: everything else.
-- JetBrains Mono: every number people compare. Use `tabular-nums` where digits change or line up.
+- JetBrains Mono: every number people compare.
 
 ## Components
 
-- shadcn/ui in `components/ui`, unmodified. Lucide icons. The laurel in `app/parts.tsx` is the one custom icon.
-- `Board` is the only table. It takes columns; below 1024px it shows one column, chosen from a select.
-- `Podium` is for the top three of a live ranking. Past winners use plain lists.
+- shadcn/ui in `components/ui`, unmodified except for a slight blur behind dialogs. Lucide icons. The laurel in `app/parts.tsx` is the one custom icon.
+- `Board` is every ranked list: the `Leaders` panels for places 1 to 3, then one table. Below 1024px the table shows one number, chosen from a select.
+- `Graph` is a person's real year of contributions. On metal it is drawn in ink.
+- Past winners and the Monday popup use the same metal for places 1 to 3.
+- `Move` always pairs an arrow with the number, and has a screen-reader label.
 - All dialogs use the shadcn Dialog, one open at a time.
-- Movement always pairs an arrow with the number, and has a screen-reader label.
 
 ## Layout and motion
 
-- Content is at most 72rem wide. Cards use a 1rem radius; only podium and winner cards have a shadow.
-- Motion is limited to hover lift, dialogs and the Monday popup. Reduced motion removes the confetti and all movement.
+- Content is at most 80rem wide. Panels have a 12px radius and controls 6px.
+- Motion is limited to dialogs, the popup's cards and its confetti. Reduced motion removes the confetti and all movement.

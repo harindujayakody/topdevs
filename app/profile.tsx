@@ -1,159 +1,239 @@
 "use client";
 import { ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Avatar, DormantTag, Move } from "./parts";
-import { api, number, readCalendar, type Calendar, type Ranked } from "./data";
+import {
+  number,
+  read,
+  readCalendar,
+  useActivity,
+  type Entry,
+  type Person,
+} from "./data";
+import { Avatar, DormantTag, Gains, Graph, Move } from "./parts";
+import { RULES, streaks } from "./points";
 
-const shade = ["bg-muted", "bg-heat/35", "bg-heat/55", "bg-heat/80", "bg-heat"];
-const level = (n: number) =>
-  n === 0 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 10 ? 3 : 4;
-export function Profile({ p, ranked }: { p: Ranked; ranked: number }) {
-  const [calendar, set] = useState<Calendar | null | "failed">(null);
-  useEffect(() => {
-    let current = true;
-    set(null);
-    fetch(api + "/api/calendar/" + p.login)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then(
-        (c) => current && set(c as Calendar),
-        () => current && set("failed"),
-      );
-    return () => {
-      current = false;
-    };
-  }, [p.login]);
-  const year =
-    calendar && calendar !== "failed" ? readCalendar(calendar) : null;
-  const wait = calendar === "failed" ? "Unavailable" : "…";
-  const show = (n?: number | null) => (n == null ? "Pending" : number(n));
+function Since({ p }: { p: Person }) {
+  const by = (p.was || p.rank!) - p.rank!;
+  const places = (n: number) => `${n} ${n === 1 ? "place" : "places"}`;
+  return (
+    <section>
+      <h3 className="text-lg">This week</h3>
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Move now={p.rank} was={p.was} />
+        <span>
+          {by > 0
+            ? `Gained ${places(by)}, from #${p.was} to #${p.rank}.`
+            : by < 0
+              ? `Lost ${places(-by)}, from #${p.was} to #${p.rank}. Others earned more.`
+              : "Same place."}
+        </span>
+        {!!p.gained && (
+          <span className="font-mono font-bold text-up">
+            +{number(p.gained)} ranking points
+          </span>
+        )}
+        <Gains week={p.week} />
+      </div>
+    </section>
+  );
+}
+function Points({ p }: { p: Person }) {
+  const parts = RULES.map((r) => {
+    const n = read(p, r.key) || 0;
+    return { ...r, n, earned: Math.min(n, r.max) * r.each };
+  });
+  return (
+    <section>
+      <h3 className="text-lg">Where the points come from</h3>
+      <div
+        aria-hidden
+        className="mt-3 flex h-4 gap-0.5 overflow-hidden rounded-sm"
+      >
+        {parts.map(
+          (x) =>
+            !!x.earned && (
+              <span
+                key={x.key}
+                style={{ flexGrow: x.earned, background: `var(--${x.key})` }}
+              />
+            ),
+        )}
+      </div>
+      <table className="mt-3 w-full text-sm">
+        <tbody>
+          {parts.map((x) => (
+            <tr key={x.key} className="border-b last:border-0">
+              <th scope="row" className="py-2 text-left font-medium">
+                <span
+                  aria-hidden
+                  className="mr-2 inline-block size-2.5 rounded-full"
+                  style={{ background: `var(--${x.key})` }}
+                />
+                {x.label}
+              </th>
+              <td className="py-2 text-right text-muted-foreground">
+                {x.n > x.max && (
+                  <>
+                    <span className="font-mono">{number(x.max)}</span> of{" "}
+                  </>
+                )}
+                <span className="font-mono">{number(x.n)}</span>
+              </td>
+              <td className="w-24 py-2 text-right font-mono font-bold">
+                {number(x.earned)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+// `who` is enough to open at once; `p` arrives when that list has loaded.
+export function Profile({
+  who,
+  p,
+  ranked,
+  failed,
+  onForget,
+}: {
+  who: Entry;
+  p?: Person;
+  ranked: number;
+  failed: boolean;
+  // Set on the visitor's own profile.
+  onForget?: () => void;
+}) {
+  const activity = useActivity(who.login);
+  const loaded = activity && activity !== "failed" ? activity : null;
+  const year = loaded && readCalendar(loaded.calendar);
+  const streak = year && streaks(year.days.map((d) => d.count));
+  const wait = activity === "failed" ? "Unavailable" : "…";
+  const days = (n: number) => `${number(n)} ${n === 1 ? "day" : "days"}`;
+  const count = (n?: number | null) =>
+    !loaded ? wait : n == null ? "Pending" : number(n);
   const facts: [string, string][] = [
-    ["Longest streak", year ? `${number(year.streak)} days` : wait],
+    ["Best streak", streak ? days(streak.best) : wait],
+    ["Current streak", streak ? days(streak.current) : wait],
     ["Busiest day", year?.weekday ?? wait],
     ["Busiest month", year?.month ?? wait],
-    ["Commits this year", show(p.commits_this_year)],
-    ["Pull requests this year", show(p.prs_this_year)],
-    ["Issues this year", show(p.issues_this_year)],
-    ["All-time commits", show(p.total_commits)],
-    ["All-time pull requests", show(p.total_prs)],
-    ["Stars earned", show(p.total_stars)],
-    ["Followers", show(p.followers)],
+    ["All-time commits", count(loaded?.commits)],
+    ["All-time pull requests", count(loaded?.prs)],
   ];
+  const medal = !!p?.rank && p.rank < 4;
+  const dormant = p?.dormant ?? who.dormant;
   return (
     <>
       <div
         className={cn(
-          "flex items-center gap-4 pr-8",
-          p.rank > 0 && p.rank < 4 && `place-${p.rank}`,
+          "flex flex-wrap items-center gap-x-5 gap-y-4 border-b bg-muted p-5 pr-14 sm:p-7 sm:pr-14",
+          medal && `metal place-${p.rank}`,
         )}
       >
         <Avatar
-          p={p}
-          className={cn(
-            "size-16",
-            p.rank > 0 &&
-              p.rank < 4 &&
-              "ring-2 ring-(--metal) ring-offset-2 ring-offset-background",
-          )}
+          p={who}
+          className={cn("size-14 sm:size-24", medal && "border-3 border-ink")}
         />
-        <div className="min-w-0">
-          <DialogTitle className="truncate font-heading text-xl leading-tight">
-            {p.name || p.login}
+        <div className="min-w-0 flex-1 basis-40">
+          <DialogTitle className="font-heading text-xl leading-tight font-extrabold wrap-break-word sm:text-3xl">
+            {who.name || who.login}
           </DialogTitle>
-          <p className="truncate text-muted-foreground">@{p.login}</p>
+          <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+            <span className="truncate">@{who.login}</span>
+            {dormant && <DormantTag />}
+          </p>
         </div>
-        {p.dormant && <DormantTag />}
-      </div>
-      {p.bio && <p className="text-sm text-pretty">{p.bio}</p>}
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        {p.rank ? (
-          <>
-            <span className="font-mono text-4xl font-semibold">#{p.rank}</span>
-            <Move now={p.rank} was={p.was} />
-            <span className="text-muted-foreground">
-              Top {Math.max(1, Math.ceil((p.rank / ranked) * 100))}% of{" "}
-              {number(ranked)} ranked developers
+        {!!p?.rank && (
+          <p className="font-mono leading-none font-extrabold tracking-tighter">
+            <span className="text-5xl sm:text-6xl">#{p.rank}</span>
+            <span className="mt-2 block font-sans text-sm font-semibold tracking-normal">
+              {number(p.points || 0)} points
             </span>
-          </>
-        ) : (
-          <span className="text-muted-foreground">
-            {p.dormant
-              ? "Not ranked. No activity in the last 90 days."
-              : "Not ranked yet. Stats are on the way."}
-          </span>
+          </p>
         )}
       </div>
-      <div>
-        {year ? (
-          <div
-            role="img"
-            aria-label={`${number((calendar as Calendar).totalContributions)} contributions in the past year`}
-            className="grid grid-flow-col grid-rows-7 gap-px sm:gap-0.5"
-          >
-            {year.days.map((d, i) => (
-              <span
-                key={d.date.getTime()}
-                // A first week that starts midweek still lines up by weekday.
-                style={i ? undefined : { gridRowStart: d.date.getUTCDay() + 1 }}
-                className={cn(
-                  "aspect-square rounded-[1px] sm:rounded-xs",
-                  shade[level(d.count)],
-                )}
-              />
-            ))}
-          </div>
-        ) : calendar === "failed" ? (
-          <p className="text-sm text-muted-foreground">
-            GitHub did not return the activity calendar. Close this and try
-            again in a minute.
-          </p>
-        ) : (
-          <Skeleton className="aspect-[53/7] w-full" />
-        )}
-        {year && (
+      <div className="space-y-7 p-5 sm:p-7">
+        {loaded?.bio && <p className="text-pretty">{loaded.bio}</p>}
+        <section>
+          <Graph activity={activity} />
           <p className="mt-2 text-sm text-muted-foreground">
-            <span className="font-mono text-foreground">
-              {number((calendar as Calendar).totalContributions)}
-            </span>{" "}
-            contributions in the past year
+            {activity === "failed" ? (
+              "GitHub did not return this activity. Close this and try again in a minute."
+            ) : loaded ? (
+              <>
+                <span className="font-mono font-bold text-foreground">
+                  {number(loaded.calendar.totalContributions)}
+                </span>{" "}
+                contributions in the past year
+              </>
+            ) : (
+              "Loading activity"
+            )}
           </p>
-        )}
-      </div>
-      <dl className="grid gap-x-8 sm:grid-cols-2">
-        {facts.map(([label, value]) => (
-          <div
-            key={label}
-            className="flex items-baseline justify-between gap-4 border-b py-2.5 text-sm"
-          >
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className={cn("font-medium", /^\d/.test(value) && "font-mono")}>
-              {value}
-            </dd>
+        </section>
+        {p?.rank ? (
+          <>
+            <Since p={p} />
+            <Points p={p} />
+            <p className="text-sm text-muted-foreground">
+              Top {Math.max(1, Math.ceil((p.rank / ranked) * 100))}% of{" "}
+              {number(ranked)} ranked developers.
+            </p>
+          </>
+        ) : p ? (
+          <p className="text-muted-foreground">
+            {p.dormant
+              ? "Not ranked, with no activity in the last 90 days."
+              : "Not ranked yet. Stats are on the way."}
+          </p>
+        ) : failed ? (
+          <p className="text-muted-foreground">
+            Points could not be loaded. Close this and try again.
+          </p>
+        ) : (
+          <div role="status" aria-label="Loading points">
+            <Skeleton className="h-56" />
           </div>
-        ))}
-      </dl>
-      {!!p.top_languages?.length && (
-        <p className="text-sm">
-          <span className="text-muted-foreground">Mostly writes </span>
-          {p.top_languages.join(", ")}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <DialogDescription>
-          {p.source === "directory"
-            ? "Public directory listing, submitted by the community"
-            : p.source === "joined"
-              ? "Joined with GitHub"
-              : "Imported from DevRank LK"}
-        </DialogDescription>
-        <Button asChild variant="outline">
-          <a href={"https://github.com/" + p.login}>
-            View GitHub profile <ExternalLink />
-          </a>
-        </Button>
+        )}
+        <dl className="grid gap-x-8 sm:grid-cols-2">
+          {facts.map(([label, value]) => (
+            <div
+              key={label}
+              className="flex items-baseline justify-between gap-4 border-b py-2.5"
+            >
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className={cn("font-bold", /^\d/.test(value) && "font-mono")}>
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <DialogDescription>
+            {!loaded
+              ? "Public GitHub profile"
+              : loaded.source === "directory"
+                ? "Public listing, submitted by the community"
+                : loaded.source === "joined"
+                  ? "Joined with GitHub"
+                  : "Imported from DevRank LK"}
+          </DialogDescription>
+          <div className="flex flex-wrap gap-2">
+            {onForget && (
+              <Button variant="ghost" onClick={onForget}>
+                Not you? Forget on this browser
+              </Button>
+            )}
+            <Button asChild variant="outline">
+              <a href={"https://github.com/" + who.login}>
+                View GitHub profile <ExternalLink />
+              </a>
+            </Button>
+          </div>
+        </div>
       </div>
     </>
   );

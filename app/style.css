@@ -3,46 +3,65 @@
 @source "../components";
 @custom-variant dark (&:is([data-theme="dark"] *));
 
+/* GitHub's own dark and light palettes, with the darkest black as the page. */
 :root {
   color-scheme: dark;
-  --background: #0d0f12;
-  --foreground: #eef0f3;
-  --card: #15181d;
-  --muted: #1b1f25;
-  --muted-foreground: #9aa3b0;
-  --border: #282d35;
-  --input: #333a44;
-  --ring: #8fa3bd;
-  --primary: #eef0f3;
-  --primary-foreground: #0d0f12;
-  --destructive: #c93f38;
-  --gold: #ecbd4f;
-  --silver: #c3ccd7;
-  --bronze: #dc955f;
-  --up: #55cf92;
-  --down: #f58078;
-  --heat: #43c383;
-  --shade: 0 18px 40px -18px rgb(0 0 0 / 0.7);
+  --background: #010409;
+  --foreground: #f0f6fc;
+  --card: #0d1117;
+  --muted: #151b23;
+  --muted-foreground: #9198a1;
+  --border: #3d444d;
+  --input: #3d444d;
+  --ring: #4493f8;
+  --primary: #238636;
+  --primary-hover: #29903b;
+  --destructive: #da3633;
+  --up: #3fb950;
+  --down: #ff7b72;
+  --tab: #f78166;
+  --heat-0: #151b23;
+  --heat-1: #0e4429;
+  --heat-2: #006d32;
+  --heat-3: #26a641;
+  --heat-4: #39d353;
+  --commits: #3fb950;
+  --prs: #ab7df8;
+  --issues: #f0883e;
+  --stars: #e3b341;
+  --followers: #4493f8;
+  /* Medal metal is the same solid colour in both themes, always with ink on top. */
+  --ink: #0d1117;
+  --gold: #f2c14b;
+  --silver: #c8d1dc;
+  --bronze: #e09a62;
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --background: #f5f6f8;
-  --foreground: #14171c;
+  --background: #ffffff;
+  --foreground: #1f2328;
   --card: #ffffff;
-  --muted: #eceef2;
-  --muted-foreground: #545d6a;
-  --border: #dce0e6;
-  --input: #c6ccd5;
-  --ring: #5b6f8a;
-  --primary: #14171c;
-  --primary-foreground: #ffffff;
-  --gold: #855c00;
-  --silver: #4f5a67;
-  --bronze: #934a17;
-  --up: #0b7445;
-  --down: #b42c25;
-  --heat: #17975a;
-  --shade: 0 18px 36px -20px rgb(20 30 50 / 0.28);
+  --muted: #f6f8fa;
+  --muted-foreground: #59636e;
+  --border: #d1d9e0;
+  --input: #d1d9e0;
+  --ring: #0969da;
+  --primary: #1f883d;
+  --primary-hover: #1c8139;
+  --destructive: #cf222e;
+  --up: #13692b;
+  --down: #b81e29;
+  --tab: #fd8c73;
+  --heat-0: #eff2f5;
+  --heat-1: #aceebb;
+  --heat-2: #4ac26b;
+  --heat-3: #2da44e;
+  --heat-4: #116329;
+  --commits: #1f883d;
+  --prs: #8250df;
+  --issues: #bc4c00;
+  --stars: #bf8700;
+  --followers: #0969da;
 }
 @theme inline {
   --color-background: var(--background);
@@ -52,7 +71,7 @@
   --color-popover: var(--card);
   --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-foreground: #ffffff;
   --color-secondary: var(--muted);
   --color-secondary-foreground: var(--foreground);
   --color-accent: var(--muted);
@@ -63,12 +82,14 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-gold: var(--gold);
-  --color-silver: var(--silver);
-  --color-bronze: var(--bronze);
   --color-up: var(--up);
   --color-down: var(--down);
-  --color-heat: var(--heat);
+  --color-tab: var(--tab);
+  --color-ink: var(--ink);
+  --color-metal: var(--metal);
+  --radius-lg: 12px;
+  --radius-md: 6px;
+  --radius-sm: 4px;
   --font-sans: "Inter Variable", sans-serif;
   --font-heading: "Poppins", "Inter Variable", sans-serif;
   --font-mono: "JetBrains Mono Variable", monospace;
@@ -78,16 +99,16 @@
     border-color: var(--border);
   }
   html {
-    scrollbar-color: var(--input) var(--background);
+    scrollbar-color: var(--border) var(--background);
   }
   body {
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    caret-color: var(--gold);
+    caret-color: var(--ring);
   }
   ::selection {
-    background: color-mix(in oklab, var(--gold) 35%, transparent);
+    background: color-mix(in oklab, var(--ring) 45%, transparent);
   }
   button:not(:disabled) {
     cursor: pointer;
@@ -96,19 +117,17 @@
   h2,
   h3 {
     font-family: var(--font-heading);
-    font-weight: 600;
-    letter-spacing: -0.02em;
+    font-weight: 700;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
 }
-
 /* Outside the layers, so the components' own outline reset cannot hide it. */
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
-/* The medal colour of a place, used by the podium, ranks and winners. */
 .place-1 {
   --metal: var(--gold);
 }
@@ -118,20 +137,40 @@
 .place-3 {
   --metal: var(--bronze);
 }
-.medal {
-  background: linear-gradient(
-    165deg,
-    color-mix(in oklab, var(--metal) 26%, var(--card)),
-    var(--card) 62%
-  );
-  border-color: color-mix(in oklab, var(--metal) 48%, var(--card));
+/* A solid sheet of metal. Everything on it is drawn in ink. */
+.metal {
+  --heat-0: color-mix(in srgb, var(--ink) 9%, transparent);
+  --heat-1: color-mix(in srgb, var(--ink) 30%, transparent);
+  --heat-2: color-mix(in srgb, var(--ink) 50%, transparent);
+  --heat-3: color-mix(in srgb, var(--ink) 74%, transparent);
+  --heat-4: var(--ink);
+  --muted-foreground: color-mix(in srgb, var(--ink) 82%, var(--metal));
+  --ring: var(--ink);
+  background: var(--metal);
+  color: var(--ink);
+}
+.metal :focus-visible {
+  outline-offset: -4px;
+}
+/* The dialog's close button sits over the metal header. */
+.metal ~ [data-slot="dialog-close"] {
+  --ring: var(--ink);
+  color: var(--ink);
+}
+/* The same three places when a list is filtered or sorted another way. */
+.metal-row {
+  background: color-mix(in srgb, var(--metal) 20%, var(--card));
+}
+.metal-row:hover {
+  background: color-mix(in srgb, var(--metal) 30%, var(--card));
 }
 
 .confetti {
   position: absolute;
   top: -24px;
-  width: 8px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
   animation: fall 4.5s cubic-bezier(0.3, 0.2, 0.6, 1) both;
 }
 @keyframes fall {

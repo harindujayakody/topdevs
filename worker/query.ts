@@ -15,6 +15,7 @@ query($login: String!, $from: DateTime!, $year: DateTime!) {
         year: contributionsCollection(from: $year) { totalCommitContributions }
         recent: contributionsCollection(from: $from) { hasAnyContributions }
         contributionsCollection {
+            contributionCalendar { weeks { contributionDays { contributionCount } } }
             totalCommitContributions
             totalPullRequestContributions
             totalIssueContributions

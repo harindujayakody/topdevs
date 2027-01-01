@@ -1,5 +1,15 @@
 "use client";
-import { BookOpen, GitBranch, RotateCw, Search } from "lucide-react";
+import {
+  BookOpen,
+  CalendarDays,
+  Flame,
+  Infinity as AllTime,
+  ListOrdered,
+  Medal,
+  Moon,
+  RotateCw,
+  Search,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,47 +29,57 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Board } from "./board";
-import { api, number, rankPeople, type Person, type Weeks } from "./data";
-import { Countdown } from "./parts";
-import { Podium } from "./podium";
+import {
+  api,
+  get,
+  number,
+  useList,
+  weekLabel,
+  type Column,
+  type Entry,
+  type Front,
+  type Person,
+  type Weeks,
+} from "./data";
+import { Avatar, WeekClock } from "./parts";
 import { Profile } from "./profile";
+import { Rules } from "./rules";
 import Theme from "./theme";
 import { PastWinners, WinnersDialog } from "./winners";
 
 const views = [
-  ["ranking", "Ranking"],
-  ["week", "This week"],
-  ["winners", "Past winners"],
-  ["all-time", "All-time top 50"],
-  ["dormant", "Dormant"],
+  ["ranking", "Ranking", ListOrdered],
+  ["week", "This week", CalendarDays],
+  ["streaks", "Streaks", Flame],
+  ["winners", "Past winners", Medal],
+  ["all-time", "All-time", AllTime],
+  ["dormant", "Dormant", Moon],
 ] as const;
 const ANY = "All languages";
-const pick = (label: string, key: string) => ({ label, key });
-const overall = [
-  pick("Score", "score"),
-  pick("Commits", "commits_this_year"),
-  pick("PRs", "prs_this_year"),
-  pick("Stars", "total_stars"),
-  pick("Followers", "followers"),
+const pick = (label: string, key: string, unit: string): Column => ({
+  label,
+  key,
+  unit,
+});
+const commits = pick("Commits", "commits", "commits");
+const prs = pick("PRs", "prs", "PRs");
+const issues = pick("Issues", "issues", "issues");
+const stars = pick("Stars", "stars", "stars");
+const followers = pick("Followers", "followers", "followers");
+const points = pick("Points", "points", "points");
+const overall = [points, commits, prs, stars, followers];
+const weekly = [points, commits, prs, issues];
+const allTime = [commits, prs, issues, stars, followers];
+const streak = [
+  pick("Best", "best", "days in a row"),
+  pick("Current", "current", "days and counting"),
 ];
-const weekly = [
-  pick("Points", "points"),
-  pick("Commits", "commits"),
-  pick("PRs", "prs"),
-  pick("Issues", "issues"),
-];
-const allTime = [
-  pick("Commits", "total_commits"),
-  pick("PRs", "total_prs"),
-  pick("Issues", "total_issues"),
-  pick("Stars", "total_stars"),
-  pick("Followers", "followers"),
-];
+
 function Failed({ retry }: { retry: () => void }) {
   return (
     <div
       role="alert"
-      className="rounded-2xl border bg-card px-6 py-14 text-center"
+      className="rounded-md border bg-card px-6 py-14 text-center"
     >
       <p>This list could not be loaded.</p>
       <Button variant="outline" className="mt-4" onClick={retry}>
@@ -67,6 +87,17 @@ function Failed({ retry }: { retry: () => void }) {
       </Button>
     </div>
   );
+}
+function Loading() {
+  return (
+    <div role="status" aria-label="Loading developers" className="space-y-3">
+      <Skeleton className="h-52 rounded-lg" />
+      <Skeleton className="h-96 rounded-lg" />
+    </div>
+  );
+}
+function Intro({ children }: { children: React.ReactNode }) {
+  return <p className="mb-5 max-w-prose text-muted-foreground">{children}</p>;
 }
 // Without storage, stay quiet instead of announcing on every visit.
 function announced(week: string) {
@@ -77,17 +108,17 @@ function announced(week: string) {
   }
 }
 export default function Home() {
-  const [people, set] = useState<Person[]>([]);
+  const [front, set] = useState<Front | null>(null);
   const [weeks, setWeeks] = useState<Weeks | null>(null);
-  const [ready, enable] = useState(false);
-  const [date, stamp] = useState("");
   const [state, move] = useState<"loading" | "failed" | "done">("loading");
   const [message, say] = useState("");
   const [view, go] = useState<string>("ranking");
   const [search, find] = useState("");
   const [language, choose] = useState(ANY);
-  const [dormant, setDormant] = useState<Person[] | null | "failed">(null);
+  const [whole, want] = useState(false);
   const [modal, show] = useState("");
+  // Who joined from this browser. Only a label: it gives no access to anything.
+  const [me, remember] = useState("");
   // Keep the closing dialog's content while it fades out.
   const last = useRef("");
   if (modal) last.current = modal;
@@ -102,6 +133,14 @@ export default function Home() {
     move("loading");
     const params = new URLSearchParams(location.search);
     const joined = params.get("joined");
+    const as = params.get("as") || "";
+    try {
+      if (joined && /^[a-z\d-]{1,39}$/i.test(as))
+        localStorage.setItem("me", as);
+      remember(localStorage.getItem("me") || "");
+    } catch {
+      remember(joined ? as : "");
+    }
     const note = params.has("error")
       ? "GitHub sign-in failed. Please try again."
       : joined
@@ -115,20 +154,10 @@ export default function Home() {
     try {
       // The weekly race is extra: the ranking still loads without it.
       const [board, race] = await Promise.all([
-        fetch(api + "/api/board"),
-        fetch(api + "/api/weeks")
-          .then((r) => (r.ok ? (r.json() as Promise<Weeks>) : null))
-          .catch(() => null),
+        get<Front>("/api/board", !!joined),
+        get<Weeks>("/api/weeks", !!joined).catch(() => null),
       ]);
-      if (!board.ok) throw Error();
-      const data = (await board.json()) as {
-        people: Person[];
-        ready: boolean;
-        updated: string;
-      };
-      set(data.people);
-      enable(data.ready);
-      stamp(data.updated);
+      set(board);
       setWeeks(race);
       move("done");
       if (
@@ -148,147 +177,178 @@ export default function Home() {
     if (views.some(([key]) => key === hash)) go(hash);
     void load();
   }, []);
-
-  // Dormant people load only when a view needs them.
-  const ranked = useMemo(() => {
-    const active = new Set(people.map((p) => p.login));
-    const rest = Array.isArray(dormant) ? dormant : [];
-    return rankPeople([...people, ...rest.filter((p) => !active.has(p.login))]);
-  }, [people, dormant]);
-  const byLogin = useMemo(
-    () => new Map(ranked.map((p) => [p.login, p])),
-    [ranked],
-  );
-  const total = useMemo(() => ranked.filter((p) => p.rank).length, [ranked]);
-  const languages = useMemo(
-    () => [...new Set(ranked.flatMap((p) => p.top_languages || []))].sort(),
-    [ranked],
-  );
-  const shown = useMemo(() => {
-    const text = search.trim().replace(/^@/, "").toLowerCase();
-    return ranked.filter(
-      (p) =>
-        !!p.dormant === (view === "dormant") &&
-        (language === ANY || p.top_languages?.includes(language)) &&
-        `${p.login} ${p.name || ""}`.toLowerCase().includes(text),
-    );
-  }, [ranked, search, language, view]);
-  const race = useMemo(
-    () =>
-      (weeks?.people || []).map((p, i) => ({
-        ...p,
-        rank: i + 1,
-        top_languages: byLogin.get(p.login)?.top_languages,
-      })),
-    [weeks, byLogin],
-  );
-  const person = content.startsWith("@")
-    ? byLogin.get(content.slice(1))
-    : undefined;
-  const missing = content.startsWith("@") && !person;
-  const needDormant =
-    state === "done" && (view === "dormant" || view === "all-time" || missing);
-  useEffect(() => {
-    if (!needDormant || dormant) return;
-    fetch(api + "/api/board/dormant")
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then(
-        (d) => setDormant((d as { people: Person[] }).people),
-        () => setDormant("failed"),
-      );
-  }, [needDormant, dormant]);
   useEffect(() => {
     document
       .querySelector("[role=tab][data-state=active]")
       ?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [view, state]);
+
+  const done = state === "done";
+  const text = search.trim().replace(/^@/, "").toLowerCase();
+  const filtered = !!text || language !== ANY;
+  const login = content.startsWith("@") ? content.slice(1) : "";
+  const inFront = front?.people.find((p) => p.login === login);
+  const [all, retryAll] = useList(
+    "/api/board/all",
+    done &&
+      ((view === "ranking" && (whole || filtered)) || (!!login && !inFront)),
+  );
+  const inAll = Array.isArray(all) && all.find((p) => p.login === login);
+  const [dormant, retryDormant] = useList(
+    "/api/board/dormant",
+    done && (view === "dormant" || (!!login && !!all && !inFront && !inAll)),
+  );
+  const [records, retryRecords] = useList(
+    "/api/records",
+    done && (view === "streaks" || view === "all-time"),
+  );
+  const person = (inFront ||
+    inAll ||
+    (Array.isArray(dormant) && dormant.find((p) => p.login === login)) ||
+    undefined) as Person | undefined;
+  // Whoever was clicked is already on screen, so the profile can open at once.
+  const who: Entry | undefined =
+    person ||
+    [
+      ...(weeks?.people || []),
+      ...(weeks?.past.flatMap((w) => w.people) || []),
+      ...(Array.isArray(records) ? records : []),
+    ].find((p) => p.login === login);
+
+  const source =
+    view === "dormant"
+      ? dormant
+      : all === "failed"
+        ? all
+        : (all ?? (filtered ? null : (front?.people ?? null)));
+  const shown = useMemo(
+    () =>
+      Array.isArray(source)
+        ? source.filter(
+            (p) =>
+              (language === ANY || p.languages?.includes(language)) &&
+              `${p.login} ${p.name || ""}`.toLowerCase().includes(text),
+          )
+        : [],
+    [source, language, text],
+  );
+  const race = useMemo(
+    () => (weeks?.people || []).map((p, i) => ({ ...p, rank: i + 1 })),
+    [weeks],
+  );
   const latest = weeks?.past[0];
   const openPerson = (login: string) => open("@" + login);
-  const filtered = !!search || language !== ANY;
 
+  const tools = (
+    <div className="mb-4 flex flex-wrap gap-2">
+      <div className="relative min-w-40 flex-1">
+        <Search
+          aria-hidden
+          className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          type="search"
+          aria-label="Search developers"
+          placeholder="Find a developer by name or handle"
+          value={search}
+          onChange={(e) => find(e.target.value)}
+          className="h-10 bg-card pl-9"
+        />
+      </div>
+      <Select value={language} onValueChange={choose}>
+        <SelectTrigger
+          aria-label="Filter by language"
+          className="h-10! bg-muted"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper" align="end" className="max-h-80">
+          {[ANY, ...(front?.languages || [])].map((l) => (
+            <SelectItem key={l} value={l}>
+              {l}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
   const list = (
     <>
-      <div className="mt-8 mb-3 flex flex-wrap gap-2 md:mb-4">
-        <div className="relative w-full sm:mr-auto sm:w-72">
-          <Search
-            aria-hidden
-            className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            aria-label="Search developers"
-            placeholder="Search name or handle"
-            value={search}
-            onChange={(e) => find(e.target.value)}
-            className="bg-card pl-9"
-          />
-        </div>
-        <Select value={language} onValueChange={choose}>
-          <SelectTrigger aria-label="Filter by language" className="bg-card">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper" className="max-h-80">
-            {[ANY, ...languages].map((l) => (
-              <SelectItem key={l} value={l}>
-                {l}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <Board
-        rows={shown}
-        columns={overall}
-        onOpen={openPerson}
-        empty={
-          <>
-            <p>
-              No {view === "dormant" ? "dormant" : "active"} developers match
-              these filters.
-            </p>
-            <Button
-              variant="outline"
-              className="mt-4"
-              onClick={() => {
-                find("");
-                choose(ANY);
-              }}
-            >
-              Clear filters
-            </Button>
-          </>
-        }
-      />
+      {tools}
+      {source === "failed" ? (
+        <Failed retry={view === "dormant" ? retryDormant : retryAll} />
+      ) : !source ? (
+        <Loading />
+      ) : (
+        <Board
+          key={view}
+          rows={shown}
+          columns={overall}
+          leaders={view === "ranking" && !filtered}
+          reasons={view === "ranking"}
+          filter={text + language}
+          more={
+            view === "ranking" && !all && front!.ranked + front!.pending > 100
+              ? () => want(true)
+              : undefined
+          }
+          onOpen={openPerson}
+          empty={
+            <>
+              <p>
+                No {view === "dormant" ? "dormant" : "active"} developers match.
+              </p>
+              <Button
+                variant="outline"
+                className="mt-4"
+                onClick={() => {
+                  find("");
+                  choose(ANY);
+                }}
+              >
+                Clear filters
+              </Button>
+            </>
+          }
+        />
+      )}
     </>
   );
-  const waiting =
-    dormant === "failed" ? (
-      <Failed retry={() => setDormant(null)} />
+  const record = (columns: Column[], empty: string) =>
+    records === "failed" ? (
+      <Failed retry={retryRecords} />
+    ) : !records ? (
+      <Loading />
     ) : (
-      <div role="status" aria-label="Loading developers">
-        <Skeleton className="h-96 rounded-2xl" />
-      </div>
+      <Board
+        byRank
+        leaders
+        rows={records}
+        columns={columns}
+        onOpen={openPerson}
+        empty={empty}
+      />
     );
 
   return (
     <>
       <header className="sticky top-0 z-40 border-b bg-background">
-        <nav className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:px-6">
+        <nav className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6">
           <a
             href="/"
-            className="mr-auto flex items-center gap-2.5 font-heading text-lg font-semibold tracking-tight"
+            className="mr-auto flex items-center gap-2.5 font-heading text-xl font-extrabold tracking-tight"
           >
             <img
               src="/mark-dark.svg"
-              width="34"
-              height="34"
+              width="36"
+              height="36"
               alt=""
               className="hidden dark:block"
             />
             <img
               src="/mark-light.svg"
-              width="34"
-              height="34"
+              width="36"
+              height="36"
               alt=""
               className="dark:hidden"
             />
@@ -303,57 +363,79 @@ export default function Home() {
             <span className="hidden sm:inline">How it works</span>
           </Button>
           <Theme />
-          <Button onClick={() => open("join")}>
-            <GitBranch />
-            <span>
-              Join<span className="hidden sm:inline"> with GitHub</span>
-            </span>
-          </Button>
+          {me ? (
+            <Button
+              variant="outline"
+              className="pl-1.5 font-semibold"
+              aria-label={"Open your profile, " + me}
+              disabled={state !== "done"}
+              onClick={() => openPerson(me)}
+            >
+              <Avatar p={{ login: me, id: null }} className="size-6" />
+              <span className="hidden max-w-40 truncate sm:inline">{me}</span>
+            </Button>
+          ) : (
+            <Button
+              className="font-semibold hover:bg-(--primary-hover)"
+              onClick={() => open("join")}
+            >
+              <span>
+                Join<span className="hidden sm:inline"> with GitHub</span>
+              </span>
+            </Button>
+          )}
         </nav>
       </header>
-      <main className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-        <section className="flex flex-col justify-between gap-6 pt-8 pb-8 sm:pt-12 md:flex-row md:items-end">
+      <main className="mx-auto max-w-7xl px-4 pb-20 sm:px-6">
+        <section className="flex flex-col justify-between gap-8 pt-10 pb-10 lg:flex-row lg:items-end lg:pt-16">
           <div>
-            <h1 className="text-3xl leading-tight sm:text-4xl">
+            <h1 className="max-w-3xl text-4xl leading-[1.05] font-extrabold sm:text-6xl">
               Sri Lankan developers, ranked by GitHub activity
             </h1>
-            <p className="mt-3 text-muted-foreground">
-              {state === "done" ? (
+            <p className="mt-5 min-h-6 text-muted-foreground">
+              {front && (
                 <>
-                  <span className="font-mono text-foreground">
-                    {number(people.length)}
+                  <span className="font-mono font-bold text-foreground">
+                    {number(front.ranked)}
                   </span>{" "}
-                  developers on the board, updated{" "}
-                  {new Date(date).toLocaleDateString("en-GB", {
-                    day: "numeric",
-                    month: "long",
-                    timeZone: "Asia/Colombo",
-                  })}
+                  ranked
+                  {!!front.pending && (
+                    <>
+                      ,{" "}
+                      <span className="font-mono font-bold text-foreground">
+                        {number(front.pending)}
+                      </span>{" "}
+                      waiting for stats
+                    </>
+                  )}
+                  {front.updated &&
+                    ". Updated " +
+                      new Date(front.updated).toLocaleTimeString("en-GB", {
+                        day: "numeric",
+                        month: "long",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        timeZone: "Asia/Colombo",
+                      }) +
+                      "."}
                 </>
-              ) : (
-                "Public GitHub activity, counted every day"
               )}
             </p>
           </div>
-          <Countdown />
+          <WeekClock />
         </section>
         {message && (
-          <p role="status" className="mb-6 rounded-xl border bg-card px-4 py-3">
+          <p
+            role="status"
+            className="mb-6 rounded-md border bg-muted px-4 py-3"
+          >
             {message}
           </p>
         )}
         {state === "failed" ? (
           <Failed retry={load} />
         ) : state === "loading" ? (
-          <div role="status" aria-label="Loading rankings">
-            <Skeleton className="h-10 w-full max-w-md" />
-            <div className="mt-8 grid gap-4 sm:grid-cols-3">
-              {[1, 2, 3].map((n) => (
-                <Skeleton key={n} className="h-36 rounded-2xl sm:h-52" />
-              ))}
-            </div>
-            <Skeleton className="mt-8 h-96 rounded-2xl" />
-          </div>
+          <Loading />
         ) : (
           <Tabs
             value={view}
@@ -361,147 +443,109 @@ export default function Home() {
               go(next);
               history.replaceState(null, "", "#" + next);
             }}
-            className="gap-8"
+            className="gap-6"
           >
             <div className="-mx-4 overflow-x-auto border-b px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-              <TabsList variant="line" className="h-11! gap-4 p-0 sm:gap-5">
-                {views.map(([key, label]) => (
+              <TabsList variant="line" className="h-12! gap-1 p-0">
+                {views.map(([key, label, Icon]) => (
                   <TabsTrigger
                     key={key}
                     value={key}
-                    className="px-0 text-sm after:bottom-0! sm:text-base"
+                    className="px-3 text-sm text-muted-foreground after:bottom-0! after:bg-tab! data-[state=active]:font-semibold sm:text-base"
                   >
+                    <Icon aria-hidden />
                     {label}
                   </TabsTrigger>
                 ))}
               </TabsList>
             </div>
-            <TabsContent value="ranking">
-              {!filtered && (
-                <Podium
-                  unit="score"
-                  onOpen={openPerson}
-                  places={ranked.slice(0, 3).map((p) => ({
-                    ...p,
-                    value: p.score || 0,
-                    facts: [
-                      ["commits", p.commits_this_year || 0],
-                      ["PRs", p.prs_this_year || 0],
-                      ["stars", p.total_stars || 0],
-                    ],
-                  }))}
-                />
-              )}
-              {list}
-            </TabsContent>
-            <TabsContent value="week" className="space-y-8">
-              {race.length >= 3 && (
-                <Podium
-                  unit="points"
-                  onOpen={openPerson}
-                  places={race.slice(0, 3).map((p) => ({
-                    ...p,
-                    value: p.points,
-                    facts: [
-                      ["commits", p.commits],
-                      ["PRs", p.prs],
-                      ["issues", p.issues],
-                    ],
-                  }))}
-                />
-              )}
+            <TabsContent value="ranking">{list}</TabsContent>
+            <TabsContent value="week">
+              <Intro>
+                {weeks && weekLabel(weeks.week) + ". "}Everyone starts from zero
+                each Monday. Arrows compare with last week’s final places.
+              </Intro>
               {weeks ? (
-                <div>
-                  <p className="mb-4 max-w-prose text-muted-foreground">
-                    Everyone starts from zero each Monday. Arrows compare with
-                    last week’s final places.
-                  </p>
-                  <Board
-                    rows={race}
-                    columns={weekly}
-                    onOpen={openPerson}
-                    empty="Counting for this week has just started. Check back in an hour."
-                  />
-                </div>
+                <Board
+                  leaders
+                  rows={race}
+                  columns={weekly}
+                  onOpen={openPerson}
+                  empty="This week is still being counted. Check back in a few hours."
+                />
               ) : (
                 <Failed retry={load} />
+              )}
+            </TabsContent>
+            <TabsContent value="streaks">
+              <Intro>
+                The most days in a row with a GitHub contribution, over the past
+                year. Miss a day and the current streak starts again.
+              </Intro>
+              {record(
+                streak,
+                "Streaks are still being collected. They fill in as profiles refresh.",
               )}
             </TabsContent>
             <TabsContent value="winners">
               {!weeks ? (
                 <Failed retry={load} />
               ) : weeks.past.length ? (
-                <>
-                  <p className="mb-6 max-w-prose text-muted-foreground">
-                    The top 10 of each finished week, by points earned in that
-                    week only.
-                  </p>
-                  <PastWinners past={weeks.past} onOpen={openPerson} />
-                </>
+                <PastWinners past={weeks.past} onOpen={openPerson} />
               ) : (
-                <p className="rounded-2xl border bg-card px-6 py-14 text-center text-muted-foreground">
+                <p className="rounded-md border bg-card px-6 py-14 text-center text-muted-foreground">
                   Past weeks are still being counted. The first winners appear
                   here when that finishes.
                 </p>
               )}
             </TabsContent>
             <TabsContent value="all-time">
-              <p className="mb-4 max-w-prose text-muted-foreground">
-                Totals since each person joined GitHub, with no score involved.
-                Pick a column to rank by it.
-              </p>
-              {Array.isArray(dormant) ? (
-                <Board
-                  byRank
-                  max={50}
-                  rows={ranked}
-                  columns={allTime}
-                  onOpen={openPerson}
-                  empty="All-time totals are still being collected. They fill in over the next day."
-                />
-              ) : (
-                waiting
+              <Intro>
+                The top 50 by totals since each person joined GitHub. Pick a
+                column to rank by it.
+              </Intro>
+              {record(
+                allTime,
+                "All-time totals are still being collected. They fill in over the next day.",
               )}
             </TabsContent>
             <TabsContent value="dormant">
-              <p className="max-w-prose text-muted-foreground">
+              <Intro>
                 No public activity in the last 90 days, so not ranked. New
                 activity brings people back.
-              </p>
-              {Array.isArray(dormant) ? (
-                list
-              ) : (
-                <div className="mt-6">{waiting}</div>
-              )}
+              </Intro>
+              {list}
             </TabsContent>
           </Tabs>
         )}
-        <section className="mt-16 max-w-prose space-y-3 leading-relaxed text-muted-foreground">
-          <h2 className="text-xl text-foreground">
+        <section className="mt-20 grid gap-x-12 gap-y-4 border-t pt-10 leading-relaxed text-muted-foreground lg:grid-cols-[1fr_2fr]">
+          <h2 className="text-2xl text-foreground">
             About this list of Sri Lankan developers
           </h2>
-          <p>
-            TopDevs counts public commits, pull requests, issues, stars and
-            followers for Sri Lankan developers on GitHub. The overall ranking
-            covers the past year. The weekly race starts from zero every Monday
-            at 5:30 AM.
-          </p>
-          <p>
-            Most profiles came from community-submitted lists, so being here
-            doesn’t mean someone signed up. Join with GitHub to confirm yours,
-            or{" "}
-            <a
-              className="underline underline-offset-4 hover:text-foreground"
-              href="https://github.com/harindujayakody/topdevs/issues/new"
-            >
-              open an issue
-            </a>{" "}
-            to have a profile corrected or removed.
-          </p>
+          <div className="max-w-prose space-y-3">
+            <p>
+              TopDevs counts public commits, pull requests, issues, stars and
+              followers for Sri Lankan developers on GitHub. The overall ranking
+              covers the past year. The weekly race starts from zero every
+              Monday at 5:30 AM.
+            </p>
+            <p>
+              Most profiles came from community-submitted lists, so being here
+              doesn’t mean someone signed up. Join with GitHub to confirm yours,
+              or{" "}
+              <a
+                className="text-foreground underline underline-offset-4"
+                href="https://github.com/harindujayakody/topdevs/issues/new"
+              >
+                open an issue
+              </a>{" "}
+              to have a profile corrected or removed.
+            </p>
+          </div>
         </section>
       </main>
       <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-x-8 gap-y-2 px-4 py-8 text-sm text-muted-foreground sm:px-6 [&_a]:underline [&_a]:underline-offset-4 [&_a:hover]:text-foreground">
+        <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-x-8 gap-y-2 px-4 py-8 text-sm text-muted-foreground sm:px-6 [&_a]:underline [&_a]:underline-offset-4 [&_a:hover]:text-foreground">
           <p>
             Inspired by{" "}
             <a href="https://github.com/ktauchathuranga/devrank-lk">
@@ -537,26 +581,33 @@ export default function Home() {
             e.preventDefault();
             if (opener.current instanceof HTMLElement) opener.current.focus();
           }}
-          className="max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto rounded-2xl sm:max-w-2xl [&>button:last-child]:top-2 [&>button:last-child]:right-2 [&>button:last-child]:grid [&>button:last-child]:size-10 [&>button:last-child]:place-items-center"
+          className="max-h-[calc(100dvh-2rem)] grid-cols-1 gap-0 overflow-y-auto rounded-lg bg-card p-0 [scrollbar-width:thin] sm:max-w-3xl [&>button:last-child]:top-2 [&>button:last-child]:right-2 [&>button:last-child]:grid [&>button:last-child]:size-10 [&>button:last-child]:place-items-center [&>button:last-child]:opacity-100"
         >
-          {person ? (
-            <Profile p={person} ranked={total} />
-          ) : missing ? (
-            <>
-              <DialogTitle className="truncate pr-8 font-heading text-xl">
-                {content}
-              </DialogTitle>
-              <DialogDescription role="status">
-                {dormant === null
-                  ? "Loading profile"
-                  : dormant === "failed"
-                    ? "This profile could not be loaded. Please try again."
-                    : "This person is no longer on the board."}
-              </DialogDescription>
-            </>
+          {login ? (
+            <Profile
+              who={who || { login, id: null }}
+              p={person}
+              ranked={front?.ranked || 1}
+              failed={
+                all === "failed" ||
+                dormant === "failed" ||
+                (Array.isArray(all) && Array.isArray(dormant))
+              }
+              onForget={
+                login === me
+                  ? () => {
+                      try {
+                        localStorage.removeItem("me");
+                      } catch {}
+                      remember("");
+                      show("");
+                    }
+                  : undefined
+              }
+            />
           ) : content === "join" ? (
-            <>
-              <DialogTitle className="font-heading text-xl">
+            <div className="space-y-5 p-6 sm:p-8">
+              <DialogTitle className="font-heading text-3xl font-extrabold">
                 Join TopDevs
               </DialogTitle>
               <DialogDescription className="text-base leading-relaxed">
@@ -566,65 +617,21 @@ export default function Home() {
                 Your email stays private. To request removal, open an issue in
                 the TopDevs repository.
               </DialogDescription>
-              {ready ? (
+              {front?.ready ? (
                 <form method="post" action={api + "/api/join"}>
-                  <Button size="lg" className="w-full sm:w-auto">
+                  <Button
+                    size="lg"
+                    className="w-full text-base font-semibold hover:bg-(--primary-hover)"
+                  >
                     Continue with GitHub
                   </Button>
                 </form>
               ) : (
                 <p role="status">GitHub sign-in is coming soon.</p>
               )}
-            </>
+            </div>
           ) : (
-            <>
-              <DialogTitle className="font-heading text-xl">
-                How it works
-              </DialogTitle>
-              <DialogDescription className="sr-only">
-                How scores, weeks and listings work
-              </DialogDescription>
-              <div className="space-y-5 leading-relaxed text-muted-foreground [&_h3]:mb-1 [&_h3]:text-base [&_h3]:text-foreground">
-                <section>
-                  <h3>Overall score</h3>
-                  <p>
-                    Each commit earns 3 points, each pull request 5 and each
-                    issue 2 over the past year. We add 4 per star on your top
-                    100 public non-fork repositories and 1 per follower. Scores
-                    scale to 1,000 for the leader. Arrows show places gained or
-                    lost since Monday.
-                  </p>
-                </section>
-                <section>
-                  <h3>This week</h3>
-                  <p>
-                    Weeks run from Monday 5:30 AM to Monday 5:30 AM, Sri Lanka
-                    time. Only that week’s commits, pull requests and issues
-                    earn points. At most 200 commits and 50 pull requests count
-                    per person, so automated activity can’t run away with it.
-                  </p>
-                </section>
-                <section>
-                  <h3>Dormant</h3>
-                  <p>
-                    People with no activity in the last 90 days move to the
-                    Dormant tab and are not ranked. They return after new
-                    activity, which we check weekly, or right away by joining
-                    with GitHub.
-                  </p>
-                </section>
-                <section>
-                  <h3>Listings</h3>
-                  <p>
-                    This leaderboard includes community-submitted public GitHub
-                    profiles. Listing does not imply membership or verified
-                    location. For corrections or removal, open an issue on
-                    GitHub. Profiles refresh in rotation, and pending ones have
-                    no score yet. This measures public activity, not skill.
-                  </p>
-                </section>
-              </div>
-            </>
+            <Rules />
           )}
         </DialogContent>
       </Dialog>
