@@ -34,7 +34,11 @@ const counted: Record<(typeof RULES)[number]["key"], string> = {
   reviews: "Reviews you submit on pull requests in public repositories.",
 };
 const differences = [
-  ["Counts from", "31 December 2026", "Monday, 12:00 AM"],
+  [
+    "Counts from",
+    "31 December 2026",
+    "Monday, 12:00 AM. The first race began on 31 December 2026",
+  ],
   ["Starts again", "Never", "Every Monday"],
   ["Your points", "Every week added together", "This week only"],
   [
