@@ -27,14 +27,18 @@
 
 <table>
   <tr>
-    <td width="44%"><img src="brand/screenshots/profile.png" alt="Developer profile with a year of contributions, points and streaks"></td>
+    <td width="44%"><img src="brand/screenshots/profile.png" alt="Developer profile with a year of contributions, points, streaks and top starred projects"></td>
     <td width="28%"><img src="brand/screenshots/phone-streaks.png" alt="Streaks list on a phone"></td>
     <td width="28%"><img src="brand/screenshots/phone-all-time.png" alt="All-time top 100 on a phone"></td>
   </tr>
 </table>
 
 <p align="center">
-  <a href="https://topdevs.web.app/ranking-factors"><img src="brand/screenshots/ranking-factors.png" width="100%" alt="Ranking factors page: points for commits, pull requests, issues and code reviews"></a>
+  <a href="https://topdevs.web.app/#projects"><img src="brand/screenshots/projects.png" width="100%" alt="Top projects tab: the most starred projects by Sri Lankan developers, with their owners and stars"></a>
+</p>
+
+<p align="center">
+  <a href="https://topdevs.web.app/ranking-factors"><img src="brand/screenshots/ranking-factors.png" width="100%" alt="Ranking factors page: points for commits, pull requests, issues, code reviews and daily streaks"></a>
 </p>
 
 ## What the leaderboard shows
