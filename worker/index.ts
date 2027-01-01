@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./schema";
 import query from "./query";
 import { claim, github, type Env } from "./github";
-import { board, dormant, everyone, person, records } from "./lists";
+import { board, dormant, everyone, person, projects, records } from "./lists";
 import { countOne, countWeek, weeks } from "./weeks";
 import { streaks } from "../app/points";
 import ignored from "../data/ignored_repos.json";
@@ -120,6 +120,15 @@ async function refresh(e: Env, id: string) {
     const l = r.primaryLanguage?.name;
     if (l) langs[l] = (langs[l] || 0) + 1;
   }
+  // The top 100 projects start well above 10 stars.
+  const repos = u.repositories.nodes
+    .filter((r: any) => r.stargazerCount >= 10)
+    .map((r: any) => ({
+      repo: r.name,
+      stars: r.stargazerCount,
+      language: r.primaryLanguage?.name,
+      about: r.description,
+    }));
   const dormant = !u.recent.hasAnyContributions;
   const streak = streaks(
     c.contributionCalendar.weeks.flatMap((w: any) =>
@@ -152,10 +161,11 @@ async function refresh(e: Env, id: string) {
       .slice(0, 3),
   };
   const counted = await e.DB.prepare(
-    "UPDATE developers SET profile=?,updated=?,attempted=attempted+? WHERE gid=? RETURNING past_year",
+    "UPDATE developers SET profile=?,repos=?,updated=?,attempted=attempted+? WHERE gid=? RETURNING past_year",
   )
     .bind(
       JSON.stringify(p),
+      repos.length ? JSON.stringify(repos) : null,
       new Date().toISOString(),
       // Dormant accounts are due again in a week instead of a day.
       dormant ? 6 * DAY : 0,
@@ -205,6 +215,7 @@ export default {
     if (path === "/api/board/dormant")
       return open(await dormant(e), 3600, 300);
     if (path === "/api/records") return open(await records(e), 1800, 300);
+    if (path === "/api/projects") return open(await projects(e), 1800, 300);
     if (path === "/api/weeks")
       return open(JSON.stringify(await weeks(e)), 300, 60);
     if (path.startsWith("/api/person/")) {
@@ -256,7 +267,7 @@ export default {
       let result = "/?error=join";
       try {
         result = "/?joined=" + (await enroll(e, s.user.id));
-        await ctx.cache?.purge({ pathPrefixes: ["/api/board", "/api/weeks", "/api/records"] });
+        await ctx.cache?.purge({ pathPrefixes: ["/api/board", "/api/weeks", "/api/records", "/api/projects"] });
       } catch (error) {
         console.error(error);
       }

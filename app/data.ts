@@ -28,6 +28,13 @@ export type Person = Entry & {
   issues?: number;
   reviews?: number;
 };
+export type Repo = {
+  repo: string;
+  stars: number;
+  language?: string;
+  about?: string | null;
+};
+export type Project = Entry & Repo;
 export type Front = {
   ready: boolean;
   ranked: number;
@@ -55,6 +62,8 @@ export type Activity = {
   commits: number | null;
   prs: number | null;
   issues: number | null;
+  // Missing from copies cached before projects were added.
+  repos?: Repo[];
   calendar: {
     totalContributions: number;
     weeks: {

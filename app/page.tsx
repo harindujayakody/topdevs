@@ -3,6 +3,7 @@ import {
   BookOpen,
   CalendarDays,
   Flame,
+  BookMarked,
   Infinity as AllTime,
   ListOrdered,
   Medal,
@@ -41,6 +42,7 @@ import {
   type Entry,
   type Front,
   type Person,
+  type Project,
   type Weeks,
 } from "./data";
 import { Brand, Footer, StarLink } from "./frame";
@@ -48,6 +50,7 @@ import { Avatar, WeekClock } from "./parts";
 import { Profile } from "./profile";
 import { Rules } from "./rules";
 import Theme from "./theme";
+import { Projects } from "./projects";
 import { PastWinners, WinnersDialog } from "./winners";
 
 const views = [
@@ -56,6 +59,7 @@ const views = [
   ["streaks", "Streaks", Flame],
   ["winners", "Past winners", Medal],
   ["all-time", "All-time", AllTime],
+  ["projects", "Top projects", BookMarked],
   ["dormant", "Dormant", Moon],
 ] as const;
 const ANY = "All languages";
@@ -263,6 +267,10 @@ export default function Home() {
     "/api/records",
     done && (view === "streaks" || view === "all-time"),
   );
+  const [projects, retryProjects] = useList(
+    "/api/projects",
+    done && view === "projects",
+  );
   const person = (inFront ||
     inAll ||
     (Array.isArray(dormant) && dormant.find((p) => p.login === login)) ||
@@ -274,6 +282,7 @@ export default function Home() {
       ...(weeks?.people || []),
       ...(weeks?.past.flatMap((w) => w.people) || []),
       ...(Array.isArray(records) ? records : []),
+      ...(Array.isArray(projects) ? projects : []),
     ].find((p) => p.login === login);
 
   const source =
@@ -559,6 +568,28 @@ export default function Home() {
               {record(
                 allTime,
                 "All-time totals are still being collected. They fill in over the next day.",
+              )}
+            </TabsContent>
+            <TabsContent value="projects">
+              <Intro>
+                The 100 most starred projects owned by Sri Lankan developers.
+                One person can have as many as make the list. Forks and projects
+                owned by an organization aren’t included.
+              </Intro>
+              {projects === "failed" ? (
+                <Failed retry={retryProjects} />
+              ) : !projects ? (
+                <Loading />
+              ) : projects.length ? (
+                <Projects
+                  projects={projects as Project[]}
+                  onOpen={openPerson}
+                />
+              ) : (
+                <p className="rounded-md border bg-card px-6 py-14 text-center text-muted-foreground">
+                  Projects are still being collected. They fill in as profiles
+                  refresh.
+                </p>
               )}
             </TabsContent>
             <TabsContent value="dormant">

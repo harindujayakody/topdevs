@@ -38,6 +38,8 @@ query($login: String!, $from: DateTime!, $year: DateTime!) {
         ) {
             totalCount
             nodes {
+                name
+                description
                 stargazerCount
                 primaryLanguage { name }
             }
