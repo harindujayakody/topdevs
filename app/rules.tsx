@@ -42,8 +42,9 @@ export function Rules() {
         </DialogTitle>
         <DialogDescription className="mt-2 max-w-prose text-base">
           Everyone started from zero on 31 December 2026. Each week’s commits,
-          pull requests and issues earn points, and your rank is the total.
-          Weekly limits stop automated work from deciding the ranking.
+          pull requests, issues and code reviews earn points, and your rank is
+          the total. Weekly limits stop automated work from deciding the
+          ranking.
         </DialogDescription>
         <ul className="mt-7 space-y-4">
           {RULES.map((r) => (

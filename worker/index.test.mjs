@@ -124,7 +124,7 @@ globalThis.fetch = async (input, init) => {
   }
   throw Error("Unexpected request: " + url);
 };
-// Weekly work by numeric ID: commits, pull requests, issues.
+// Weekly work by numeric ID: commits, pull requests, issues, code reviews.
 let work = {};
 let asked = [];
 let broken = false;
@@ -137,7 +137,7 @@ function weekAnswer(query, from) {
   for (const [, key, login] of query.matchAll(/(u\d+):user\(login:"([^"]+)"\)/g)) {
     const id = Object.keys(handles).find((k) => handles[k] === login);
     if (!id) errors.push({ type: "NOT_FOUND" });
-    const [commits, prs, issues] = work[id] || [0, 0, 0];
+    const [commits = 0, prs = 0, issues = 0, reviews = 0] = work[id] || [];
     data[key] = id
       ? {
           databaseId: Number(id),
@@ -145,6 +145,7 @@ function weekAnswer(query, from) {
             totalCommitContributions: commits,
             totalPullRequestContributions: prs,
             totalIssueContributions: issues,
+            totalPullRequestReviewContributions: reviews,
           },
         }
       : null;
@@ -196,7 +197,7 @@ async function signIn(origin) {
 }
 
 try {
-  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks", "0009_streaks", "0010_fresh_start"])
+  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks", "0009_streaks", "0010_fresh_start", "0011_reviews"])
     for (const sql of fs
       .readFileSync(`migrations/${f}.sql`, "utf8")
       .split(";")
@@ -276,7 +277,7 @@ try {
     "UPDATE weeks SET winners='[]' WHERE week<>'live'",
   ).run();
   await DB.prepare("UPDATE developers SET profile=json_set(profile,'$.dormant',json('false'))").run();
-  work = { 1: [5000, 0, 0], 2: [10, 200, 1], 3: [0, 0, 0] };
+  work = { 1: [5000, 0, 0], 2: [10, 200, 1, 60], 3: [0, 0, 0] };
   handles[2] = "moved-again";
   assert.deepEqual((await weeks(env, turn)).past.length, 0);
   await DB.prepare("INSERT INTO weeks(week,winners) VALUES('2026-12-28','[]')").run();
@@ -295,7 +296,7 @@ try {
   await countWeek(env, closed);
   let result = await weeks(env, closed);
   const winners = [
-    { week: "2027-01-04", people: [["renamed", 600], ["moved-again", 282]] },
+    { week: "2027-01-04", people: [["renamed", 600], ["moved-again", 432]] },
   ];
   const short = (r) =>
     r.past.map((w) => ({
@@ -305,7 +306,7 @@ try {
   assert.deepEqual(short(result), winners);
   // Races add up with each week's limits, and a move compares with the place before this week.
   await DB.prepare(
-    "INSERT INTO weekly(week,gid,commits,prs,issues,points) VALUES('2026-12-21','3',999,0,0,9999),('2026-12-28','3',50,0,0,150),('2027-01-11','3',100,1,0,305)",
+    "INSERT INTO weekly(week,gid,commits,prs,issues,reviews,points) VALUES('2026-12-21','3',999,0,0,0,9999),('2026-12-28','3',50,0,0,0,150),('2027-01-11','3',100,1,0,2,311)",
   ).run();
   board = JSON.parse(await lists.board(env, true, turn));
   assert.deepEqual(
@@ -313,12 +314,12 @@ try {
       .filter((p) => p.rank)
       .map((p) => [p.login, p.points, p.rank, p.was, p.gained, p.week, p.race]),
     [
-      ["renamed", 600, 1, 1, 0, [0, 0, 0], [0, 600]],
-      ["joiner", 455, 2, 3, 305, [100, 1, 0], [305, 0]],
-      ["moved-again", 282, 3, 2, 0, [0, 0, 0], [0, 282]],
+      ["renamed", 600, 1, 1, 0, [0, 0, 0, 0], [0, 600]],
+      ["joiner", 461, 2, 3, 311, [100, 1, 0, 2], [311, 0]],
+      ["moved-again", 432, 3, 2, 0, [0, 0, 0, 0], [0, 432]],
     ],
   );
-  assert.deepEqual([board.people[0].commits, board.people[0].counted], [5000, [200, 0, 0]]);
+  assert.deepEqual([board.people[0].commits, board.people[0].counted], [5000, [200, 0, 0, 0]]);
   await DB.prepare("DELETE FROM weekly WHERE gid='3'").run();
 
   // Streaks: broken, still running today, and not yet counted today.

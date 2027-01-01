@@ -20,7 +20,13 @@ const POINTS = RULES.map(({ key, each, max }) => {
 // Fewer people per request after each failure, as GitHub rejects heavy batches.
 const SIZES = [40, 10, 3, 1];
 type Row = { row: number; login: string; gid: string };
-type Count = { gid: string; commits: number; prs: number; issues: number };
+type Count = {
+  gid: string;
+  commits: number;
+  prs: number;
+  issues: number;
+  reviews: number;
+};
 
 // shortcut: ignored_repos are not excluded here, the caps limit what they can add.
 async function fetchCounts(e: Env, week: string, rows: Row[]) {
@@ -32,7 +38,7 @@ async function fetchCounts(e: Env, week: string, rows: Row[]) {
     `query($from:DateTime!,$to:DateTime!){${rows
       .map(
         (r, i) =>
-          `u${i}:user(login:${JSON.stringify(r.login)}){databaseId contributionsCollection(from:$from,to:$to){totalCommitContributions totalPullRequestContributions totalIssueContributions}}`,
+          `u${i}:user(login:${JSON.stringify(r.login)}){databaseId contributionsCollection(from:$from,to:$to){totalCommitContributions totalPullRequestContributions totalIssueContributions totalPullRequestReviewContributions}}`,
       )
       .join(" ")}}`,
     {
@@ -56,6 +62,7 @@ async function fetchCounts(e: Env, week: string, rows: Row[]) {
       commits: c.totalCommitContributions,
       prs: c.totalPullRequestContributions,
       issues: c.totalIssueContributions,
+      reviews: c.totalPullRequestReviewContributions,
     });
   });
   return { counts, missing };
@@ -92,7 +99,7 @@ export async function countWeek(e: Env, now = Date.now()) {
     if (live) await move(0, 0).run();
     else
       await e.DB.prepare(
-        "UPDATE weeks SET winners=(SELECT json_group_array(json_object('gid',gid,'points',points,'commits',commits,'prs',prs,'issues',issues)) FROM (SELECT * FROM weekly WHERE week=?1 ORDER BY points DESC,prs DESC,commits DESC,gid LIMIT 10)) WHERE week=?1 AND winners IS NULL",
+        "UPDATE weeks SET winners=(SELECT json_group_array(json_object('gid',gid,'points',points,'commits',commits,'prs',prs,'issues',issues,'reviews',reviews)) FROM (SELECT * FROM weekly WHERE week=?1 ORDER BY points DESC,prs DESC,commits DESC,gid LIMIT 10)) WHERE week=?1 AND winners IS NULL",
       )
         .bind(week)
         .run();
@@ -114,10 +121,10 @@ export async function countWeek(e: Env, now = Date.now()) {
     }
     await e.DB.batch([
       e.DB.prepare(
-        `INSERT INTO weekly(week,gid,commits,prs,issues,points)
-SELECT ?1,gid,commits,prs,issues,points FROM (SELECT value->>'gid' gid,value->>'commits' commits,value->>'prs' prs,value->>'issues' issues,${POINTS} points FROM json_each(?2)) WHERE points>0
-ON CONFLICT(week,gid) DO UPDATE SET commits=excluded.commits,prs=excluded.prs,issues=excluded.issues,points=excluded.points
-WHERE commits<>excluded.commits OR prs<>excluded.prs OR issues<>excluded.issues`,
+        `INSERT INTO weekly(week,gid,commits,prs,issues,reviews,points)
+SELECT ?1,gid,commits,prs,issues,reviews,points FROM (SELECT value->>'gid' gid,value->>'commits' commits,value->>'prs' prs,value->>'issues' issues,value->>'reviews' reviews,${POINTS} points FROM json_each(?2)) WHERE points>0
+ON CONFLICT(week,gid) DO UPDATE SET commits=excluded.commits,prs=excluded.prs,issues=excluded.issues,reviews=excluded.reviews,points=excluded.points
+WHERE commits<>excluded.commits OR prs<>excluded.prs OR issues<>excluded.issues OR reviews<>excluded.reviews`,
       ).bind(week, JSON.stringify(counts)),
       move(next, 0),
     ]);
@@ -138,10 +145,10 @@ export async function weeks(e: Env, now = Date.now()) {
     "d.login,d.gid id,d.profile->>'name' name,d.profile->'top_languages' languages";
   const [current, past] = await e.DB.batch<Record<string, unknown>>([
     e.DB.prepare(
-      `SELECT ${person},w.commits,w.prs,w.issues,w.points,p.place was FROM (SELECT * FROM weekly WHERE week=?1 ORDER BY points DESC,prs DESC,commits DESC,gid LIMIT 100) w JOIN developers d ON d.gid=w.gid LEFT JOIN (SELECT gid,row_number() OVER (ORDER BY points DESC,prs DESC,commits DESC,gid) place FROM weekly WHERE week=?2) p ON p.gid=w.gid ORDER BY w.points DESC,w.prs DESC,w.commits DESC,w.gid`,
+      `SELECT ${person},w.commits,w.prs,w.issues,w.reviews,w.points,p.place was FROM (SELECT * FROM weekly WHERE week=?1 ORDER BY points DESC,prs DESC,commits DESC,gid LIMIT 100) w JOIN developers d ON d.gid=w.gid LEFT JOIN (SELECT gid,row_number() OVER (ORDER BY points DESC,prs DESC,commits DESC,gid) place FROM weekly WHERE week=?2) p ON p.gid=w.gid ORDER BY w.points DESC,w.prs DESC,w.commits DESC,w.gid`,
     ).bind(week, weekStart(now, 1)),
     e.DB.prepare(
-      `SELECT k.week,${person},w.value->>'points' points,w.value->>'commits' commits,w.value->>'prs' prs,w.value->>'issues' issues FROM weeks k,json_each(k.winners) w JOIN developers d ON d.gid=w.value->>'gid' WHERE k.winners IS NOT NULL AND k.week>=? ORDER BY k.week DESC,w.key`,
+      `SELECT k.week,${person},w.value->>'points' points,w.value->>'commits' commits,w.value->>'prs' prs,w.value->>'issues' issues,coalesce(w.value->>'reviews',0) reviews FROM weeks k,json_each(k.winners) w JOIN developers d ON d.gid=w.value->>'gid' WHERE k.winners IS NOT NULL AND k.week>=? ORDER BY k.week DESC,w.key`,
     ).bind(oldest(now)),
   ]);
   // D1 returns JSON columns as text.

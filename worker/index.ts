@@ -51,7 +51,7 @@ function open(body: string, edge: number, fresh: number, status = 200) {
       "X-Content-Type-Options": "nosniff",
       "Access-Control-Allow-Origin": SITE,
       "Cache-Control": fresh
-        ? `public, max-age=${fresh}, stale-while-revalidate=86400`
+        ? `public, max-age=${fresh}, stale-while-revalidate=600`
         : "no-store",
       "Cloudflare-CDN-Cache-Control": "public, max-age=" + edge,
     },

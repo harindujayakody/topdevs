@@ -54,6 +54,7 @@ Everyone started from zero on 31 December 2026. Each week's points add to the ov
 | Commit | 3 | 200 |
 | Pull request | 5 | 50 |
 | Issue | 2 | No limit |
+| Code review | 3 | 50 |
 
 The limits stop sheer volume from winning. Stars and followers earn no points but have their own all-time lists. Stars come from a person's top 100 public non-fork repositories. Points measure public activity, not skill. The rule lives in `app/points.ts`, which the Worker and the site share.
 
