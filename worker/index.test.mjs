@@ -7,7 +7,7 @@ const SITE = "https://topdevs.web.app";
 const SELF = "https://worker.test";
 fs.mkdirSync(".wrangler", { recursive: true });
 buildSync({
-  entryPoints: { "worker.test": "worker/index.ts", "weeks.test": "worker/weeks.ts" },
+  entryPoints: { "worker.test": "worker/index.ts", "weeks.test": "worker/weeks.ts", "points.test": "app/points.ts" },
   outdir: ".wrangler",
   outExtension: { ".js": ".mjs" },
   bundle: true,
@@ -19,6 +19,7 @@ buildSync({
 });
 const { default: worker } = await import("../.wrangler/worker.test.mjs");
 const { countWeek, weeks, weekStart } = await import("../.wrangler/weeks.test.mjs");
+const { streaks, weekFrom } = await import("../.wrangler/points.test.mjs");
 const proxy = await getPlatformProxy({ persist: false });
 const { DB } = proxy.env;
 let allowed = true;
@@ -67,7 +68,7 @@ globalThis.fetch = async (input, init) => {
     const { query, variables } = JSON.parse(body);
     const { login, from } = variables;
     if (query.includes("u0:user")) return weekAnswer(query, from);
-    if (query.includes("contributionCalendar"))
+    if (query.includes("totalContributions"))
       return Response.json({
         data: {
           user: {
@@ -104,6 +105,13 @@ globalThis.fetch = async (input, init) => {
           repositories: { ...total, nodes: [] },
           contributionsCollection: {
             totalCommitContributions: 1,
+            // Newest day last: two days in a row, then nothing yet today.
+            contributionCalendar: {
+              weeks: [
+                { contributionDays: [3, 1, 2, 0].map((contributionCount) => ({ contributionCount })) },
+                { contributionDays: [5, 1, 0].map((contributionCount) => ({ contributionCount })) },
+              ],
+            },
             totalPullRequestContributions: 1,
             totalIssueContributions: 1,
             commitContributionsByRepository: [],
@@ -187,7 +195,7 @@ async function signIn(origin) {
 }
 
 try {
-  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks"])
+  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks", "0009_streaks"])
     for (const sql of fs
       .readFileSync(`migrations/${f}.sql`, "utf8")
       .split(";")
@@ -203,9 +211,9 @@ try {
   let board = await call("/api/board");
   assert.equal(
     board.headers.get("cloudflare-cdn-cache-control"),
-    "public, max-age=300",
+    "public, max-age=900",
   );
-  assert.equal(board.headers.get("cache-control"), "no-store");
+  assert.match(board.headers.get("cache-control"), /^public, max-age=60/);
   assert.deepEqual(
     (await board.json()).people.map((p) => p.login),
     ["renamed", "gone"],
@@ -233,20 +241,27 @@ try {
 
   // Two finished years at 10 commits each, counted once.
   board = await (await call("/api/board")).json();
-  assert.equal(board.people[0].past_commits, 20);
-  assert.equal(board.people[0].total_prs, 30);
-  assert.equal(board.people[0].was, null);
+  // 1 commit, 1 pull request, 1 issue and 1 follower.
+  assert.equal(board.people[0].points, 3 + 5 + 2 + 1);
+  assert.deepEqual([board.ranked, board.pending], [1, 1]);
+  const records = (await (await call("/api/records")).json()).people;
+  assert.deepEqual(
+    records.map((p) => [p.login, p.dormant, p.commits, p.prs, p.best, p.current]),
+    [["renamed", false, 24, 30, 3, 2], ["moved", true, 24, 30, 3, 2]],
+  );
 
   // Joining adopts an unclaimed row, returns to the site it began on and never stores tokens.
   await DB.prepare("INSERT INTO developers(login) VALUES('joiner')").run();
-  assert.equal(await signIn(SITE), SITE + "/?joined=1");
-  assert.equal(await signIn(SELF), SELF + "/?joined=1");
+  assert.equal(await signIn(SITE), SITE + "/?joined=1&as=joiner");
+  assert.equal(await signIn(SELF), SELF + "/?joined=1&as=joiner");
   assert.equal(purges, 2);
 
   // Weeks turn over on Monday 05:30 in Sri Lanka, which is Monday 00:00 UTC.
   const turn = Date.parse("2027-01-11T05:30:00+05:30");
   assert.equal(weekStart(turn - 1), "2027-01-04");
   assert.equal(weekStart(turn), "2027-01-11");
+  assert.equal(weekFrom("2026-12-28"), "2026-12-31");
+  assert.equal(weekFrom("2027-01-04"), "2027-01-04");
 
   // Close one week: caps apply, and a handle that changed is still counted.
   await DB.prepare(
@@ -269,12 +284,40 @@ try {
       people: w.people.map((p) => [p.login, p.points]),
     }));
   assert.deepEqual(short(result), winners);
-  // Everyone's place was saved when the week turned over.
+  // Limits apply, and a move is the place now against the place without this week's work.
+  const stats = (login, commits, stars) =>
+    DB.prepare(
+      "UPDATE developers SET profile=json_set(profile,'$.commits_this_year',?,'$.total_stars',?) WHERE login=?",
+    ).bind(commits, stars, login).run();
+  await stats("renamed", 90000, 0);
+  await stats("moved-again", 500, 0);
+  await stats("joiner", 400, 90);
+  await DB.prepare(
+    "INSERT INTO weekly(week,gid,commits,prs,issues,points) VALUES(?,'3',100,1,0,305)",
+  ).bind(weekStart(Date.now())).run();
   board = await (await call("/api/board")).json();
   assert.deepEqual(
-    board.people.filter((p) => p.was).map((p) => p.was).sort(),
-    [1, 2, 3],
+    board.people
+      .filter((p) => p.rank)
+      .map((p) => [p.login, p.points, p.rank, p.was, p.gained, p.week]),
+    [
+      ["renamed", 6008, 1, 1, 0, [0, 0, 0]],
+      ["joiner", 1568, 2, 3, 305, [100, 1, 0]],
+      ["moved-again", 1508, 3, 2, 0, [0, 0, 0]],
+    ],
   );
+  assert.deepEqual(
+    await listed("/api/board/all"),
+    board.people.map((p) => p.login),
+  );
+  await DB.prepare("DELETE FROM weekly WHERE week=?").bind(weekStart(Date.now())).run();
+
+  // Streaks: broken, still running today, and not yet counted today.
+  assert.deepEqual(streaks([1, 1, 1, 0, 1]), { best: 3, current: 1 });
+  assert.deepEqual(streaks([1, 1, 0]), { best: 2, current: 2 });
+  assert.deepEqual(streaks([1, 0, 0]), { best: 1, current: 0 });
+  assert.equal(streaks(Array(371).fill(1)).best, 365);
+  assert.deepEqual(streaks([]), { best: 0, current: 0 });
 
   // Running again counts the new week and leaves the winners alone.
   work = { 3: [1, 0, 0] };
@@ -302,9 +345,10 @@ try {
   console.error = log;
   broken = false;
 
-  assert.equal((await (await call("/api/calendar/joiner")).json()).totalContributions, 7);
+  const person = await (await call("/api/person/joiner")).json();
+  assert.deepEqual([person.calendar.totalContributions, person.prs], [7, 30]);
   for (const path of ["JOINER", "nobody", "joiner?x=1"])
-    assert.equal((await call("/api/calendar/" + path)).status, 404);
+    assert.equal((await call("/api/person/" + path)).status, 404);
   assert.equal((await rows())[3], "joiner");
   assert.deepEqual(
     (await DB.prepare("SELECT accessToken,refreshToken,idToken FROM account").all())

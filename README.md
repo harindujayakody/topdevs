@@ -29,6 +29,7 @@
 - The overall ranking for the past year, with arrows for places gained or lost since Monday.
 - This week's race, with a countdown to the finish.
 - The top 10 from each of the last four weeks.
+- The best and current streaks.
 - The all-time top 50 by commits, pull requests, issues, stars or followers.
 - A separate Dormant list for people with no activity in the last 90 days.
 
@@ -36,17 +37,19 @@ The site opens in dark mode and remembers if you switch to light.
 
 ## How Sri Lankan developers are ranked
 
-| Activity | Overall score (past year) | Weekly points |
-|---|---|---|
-| Commit | 3 | 3, for up to 200 commits |
-| Pull request | 5 | 5, for up to 50 pull requests |
-| Issue | 2 | 2 |
-| Star | 4 | Not counted |
-| Follower | 1 | Not counted |
+| Activity | Points | Most that count in the past year | Most that count in a week |
+|---|---|---|---|
+| Commit | 3 | 2,000 | 200 |
+| Pull request | 5 | 500 | 50 |
+| Issue | 2 | 500 | No limit |
+| Star | 4 | 1,000 | Not counted |
+| Follower | 1 | 1,000 | Not counted |
 
-Overall scores are scaled so the leader has 1,000. Stars come from a person's top 100 public non-fork repositories. The score measures public activity, not skill.
+The limits stop sheer volume from winning. Stars come from a person's top 100 public non-fork repositories. Points measure public activity, not skill. The overall rule lives in `app/points.ts`, which the Worker and the site share.
 
-A week runs from Monday 05:30 to Monday 05:30 in Sri Lanka (Monday 00:00 UTC). Each finished week's top 10 is saved once, by numeric GitHub ID, and isn't recounted. The all-time list uses raw totals with no score.
+Arrows compare someone's place now with their place without this week's commits, pull requests and issues. A streak is a run of days with at least one contribution, counted over the past 365 days.
+
+A week runs from Monday 05:30 to Monday 05:30 in Sri Lanka (Monday 00:00 UTC). Each finished week's top 10 is saved once, by numeric GitHub ID, and isn't recounted. The first race opened partway through its week, on 31 December 2026. The all-time list uses raw totals with no score.
 
 ## Join, correct or remove a profile
 
@@ -94,10 +97,14 @@ The Worker reads rankings from D1 and refreshes them with two jobs, both running
 
 | Public endpoint | Returns | Cached for |
 |---|---|---|
-| `/api/board` | Active people, and people whose stats are pending | 5 minutes |
-| `/api/board/dormant` | Dormant people | 5 minutes |
+| `/api/board` | The top 100 and the totals | 15 minutes |
+| `/api/board/all` | Everyone active or pending, loaded for search, filters and "Show more" | 15 minutes |
+| `/api/board/dormant` | Dormant people | 1 hour |
+| `/api/records` | The top 50 for each all-time total and streak | 30 minutes |
 | `/api/weeks` | The live week and up to four finished weeks | 5 minutes |
-| `/api/calendar/<login>` | One person's contributions for the past year | 6 hours |
+| `/api/person/<login>` | One person's contributions and lifetime totals | 6 hours |
+
+Those times are for Cloudflare's shared copy. Browsers also keep each list for 1 to 5 minutes and a person for an hour, then show the old copy while fetching a new one. Joining clears the shared lists.
 
 Joining goes through GitHub and back to the site, and the session ends once the person is listed. We store their GitHub ID and email for sign-in, and the public endpoints never return the email.
 
@@ -105,7 +112,7 @@ Joining goes through GitHub and back to the site, and the session ends once the 
 
 Production uses `https://topdevs.infiax.workers.dev` for the Worker and for `BETTER_AUTH_URL`. Its OAuth callback is `https://topdevs.infiax.workers.dev/api/auth/callback/github`. Forks need their own D1 binding, Firebase site and allowed origin.
 
-Run the migrations before deploying the Worker, because its queries need the new columns.
+Run the migrations before deploying the Worker, because its queries need the new columns. `0009` is the exception: it removes a column the previous Worker still reads, so deploy the Worker first.
 
     NEXT_PUBLIC_WORKER_URL=https://topdevs.infiax.workers.dev npm run build
     npx wrangler d1 migrations apply topdevs --remote

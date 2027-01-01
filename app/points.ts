@@ -1,0 +1,27 @@
+// The one place for the scoring rule: the Worker ranks with it and the site explains it.
+export const RULES = [
+  { key: "commits", label: "Commits", each: 3, max: 2000 },
+  { key: "prs", label: "Pull requests", each: 5, max: 500 },
+  { key: "issues", label: "Issues", each: 2, max: 500 },
+  { key: "stars", label: "Stars", each: 4, max: 1000 },
+  { key: "followers", label: "Followers", each: 1, max: 1000 },
+] as const;
+
+// Runs of days with a contribution, oldest day first.
+export function streaks(days: number[]) {
+  let best = 0;
+  let run = 0;
+  let before = 0;
+  // The calendar holds 365 to 371 days depending on the weekday, so count the same span for everyone.
+  for (const n of days.slice(-365)) {
+    before = run;
+    run = n ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  // Today still has time left, so an empty last day does not end the streak.
+  return { best, current: days.at(-1) ? run : before };
+}
+
+// The first weekly race opened partway through its week, on 31 December 2026.
+export const weekFrom = (week: string) =>
+  week === "2026-12-28" ? "2026-12-31" : week;

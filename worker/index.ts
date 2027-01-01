@@ -3,8 +3,10 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./schema";
 import query from "./query";
-import { claim, github, placeholder, type Env } from "./github";
+import { claim, github, type Env } from "./github";
+import { board, everyone, person, records } from "./lists";
 import { countWeek, weeks } from "./weeks";
+import { streaks } from "../app/points";
 import ignored from "../data/ignored_repos.json";
 
 const WEEK_CRON = "*/1 * * * *";
@@ -40,14 +42,19 @@ function auth(e: Env) {
     },
   });
 }
-// Cached at the edge only, so a purge after joining reaches every browser.
-function open(response: Response, age: number) {
-  response.headers.set("Access-Control-Allow-Origin", SITE);
-  response.headers.set(
-    "Cloudflare-CDN-Cache-Control",
-    "public, max-age=" + age,
-  );
-  return response;
+// Browsers reuse a copy for `fresh` seconds, then show it while they fetch a newer one.
+function open(body: string, edge: number, fresh: number, status = 200) {
+  return new Response(body, {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": SITE,
+      "Cache-Control": fresh
+        ? `public, max-age=${fresh}, stale-while-revalidate=86400`
+        : "no-store",
+      "Cloudflare-CDN-Cache-Control": "public, max-age=" + edge,
+    },
+  });
 }
 // Commits from every finished calendar year. They no longer change, so count them once.
 async function countPast(e: Env, id: string, login: string, since: string) {
@@ -113,6 +120,11 @@ async function refresh(e: Env, id: string) {
     if (l) langs[l] = (langs[l] || 0) + 1;
   }
   const dormant = !u.recent.hasAnyContributions;
+  const streak = streaks(
+    c.contributionCalendar.weeks.flatMap((w: any) =>
+      w.contributionDays.map((day: any) => day.contributionCount),
+    ),
+  );
   const p = {
     dormant,
     login: u.login,
@@ -132,6 +144,8 @@ async function refresh(e: Env, id: string) {
     total_prs: u.pullRequests.totalCount,
     total_issues: u.issues.totalCount,
     total_stars: stars,
+    best_streak: streak.best,
+    current_streak: streak.current,
     top_languages: Object.keys(langs)
       .sort((a, b) => langs[b] - langs[a])
       .slice(0, 3),
@@ -165,9 +179,9 @@ async function enroll(e: Env, userId: string) {
     .run();
   try {
     await refresh(e, id);
-    return "1";
+    return "1&as=" + login;
   } catch {
-    return "pending";
+    return "pending&as=" + login;
   }
 }
 export default {
@@ -180,60 +194,22 @@ export default {
       e.GITHUB_CLIENT_SECRET &&
       e.GITHUB_TOKEN
     );
-    // Dormant people are most of the data, so the front page loads without them.
-    const dormant = path === "/api/board/dormant";
-    if (path === "/api/board" || dormant) {
-      const { results } = await e.DB.prepare(
-        `SELECT login,profile,updated,source,was,past_commits FROM developers WHERE login NOT LIKE ?||'%' AND json_extract(profile,'$.dormant') IS ${dormant ? "" : "NOT"} 1 ORDER BY rowid`,
-      )
-        .bind(placeholder)
-        .all<{
-          login: string;
-          profile: string | null;
-          updated: string;
-          source: string;
-          was: number | null;
-          past_commits: number | null;
-        }>();
-      let updated = "";
-      // Profiles are stored as JSON, so join them as text: parsing thousands would exceed the CPU limit.
-      const people = results.map((r) => {
-        if (r.updated > updated) updated = r.updated;
-        return `${(r.profile || JSON.stringify({ login: r.login })).slice(0, -1)},"source":"${r.source}","was":${r.was},"past_commits":${r.past_commits}}`;
-      });
-      return open(
-        new Response(
-          `{"ready":${ready},"updated":"${updated}","people":[${people}]}`,
-          {
-            headers: {
-              "Content-Type": "application/json",
-              "Cache-Control": "no-store",
-            },
-          },
-        ),
-        300,
-      );
-    }
-    if (path === "/api/weeks") return open(json(await weeks(e)), 300);
-    if (path.startsWith("/api/calendar/")) {
-      // One cacheable URL per listed person, so this cannot be used to spend the GitHub quota.
-      const login = path.slice(14);
-      const listed = await e.DB.prepare(
-        "SELECT login FROM developers WHERE login=? AND gid IS NOT NULL",
-      )
-        .bind(login)
-        .first<string>("login");
-      if (listed !== login || new URL(req.url).search) return json({}, 404);
-      const result = await github(
-        e,
-        "query($login:String!){user(login:$login){contributionsCollection{contributionCalendar{totalContributions weeks{firstDay contributionDays{contributionCount}}}}}}",
-        { login },
-      );
-      const calendar =
-        result.data?.user?.contributionsCollection.contributionCalendar;
-      return calendar
-        ? open(json(calendar), 21600)
-        : open(json({ error: "GitHub data unavailable" }, 502), 60);
+    if (path === "/api/board") return open(await board(e, ready), 900, 60);
+    if (path === "/api/board/all")
+      return open(await everyone(e, false), 900, 300);
+    if (path === "/api/board/dormant")
+      return open(await everyone(e, true), 3600, 300);
+    if (path === "/api/records") return open(await records(e), 1800, 300);
+    if (path === "/api/weeks")
+      return open(JSON.stringify(await weeks(e)), 300, 60);
+    if (path.startsWith("/api/person/")) {
+      const found = new URL(req.url).search
+        ? null
+        : await person(e, path.slice(12));
+      if (!found) return json({}, 404);
+      return found.calendar
+        ? open(JSON.stringify(found), 21600, 3600)
+        : open('{"error":"GitHub data unavailable"}', 60, 0, 502);
     }
     if (!ready) return json({ error: "Sign-in is not configured" }, 503);
     const a = auth(e);
@@ -275,7 +251,7 @@ export default {
       let result = "/?error=join";
       try {
         result = "/?joined=" + (await enroll(e, s.user.id));
-        await ctx.cache?.purge({ pathPrefixes: ["/api/board", "/api/weeks"] });
+        await ctx.cache?.purge({ pathPrefixes: ["/api/board", "/api/weeks", "/api/records"] });
       } catch (error) {
         console.error(error);
       }

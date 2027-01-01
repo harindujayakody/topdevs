@@ -1,5 +1,11 @@
 "use client";
-import { ArrowDown, ArrowUp, Equal } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CircleDot,
+  GitCommitHorizontal,
+  GitPullRequest,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "cn";
 import {
@@ -8,42 +14,90 @@ import {
   AvatarImage,
 } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { weekEnd, type Person } from "./data";
+import {
+  number,
+  readCalendar,
+  weekEnd,
+  type Activity,
+  type Entry,
+} from "./data";
+import { weekFrom } from "./points";
 
-export function Avatar({
-  p,
-  className,
-}: {
-  p: Pick<Person, "login" | "avatar_url">;
-  className?: string;
-}) {
+export function Avatar({ p, className }: { p: Entry; className?: string }) {
   return (
-    <Frame className={cn("size-9", className)}>
+    <Frame className={cn("size-10", className)}>
       <AvatarImage
         alt=""
         loading="lazy"
-        src={p.avatar_url || `https://github.com/${p.login}.png?size=96`}
+        src={
+          p.id
+            ? `https://avatars.githubusercontent.com/u/${p.id}?s=160&v=4`
+            : `https://github.com/${p.login}.png?size=160`
+        }
       />
-      <AvatarFallback>{p.login[0].toUpperCase()}</AvatarFallback>
+      <AvatarFallback className="text-foreground">
+        {p.login[0].toUpperCase()}
+      </AvatarFallback>
     </Frame>
   );
 }
-export function Move({ now, was }: { now: number; was?: number | null }) {
-  if (!was || !now) return null;
+// Places gained or lost. On metal it sits on an ink chip so the colours stay readable.
+export function Move({
+  now,
+  was,
+  solid,
+}: {
+  now?: number;
+  was?: number | null;
+  solid?: boolean;
+}) {
+  if (!was || !now || was === now) return null;
   const by = was - now;
-  const Icon = by > 0 ? ArrowUp : by < 0 ? ArrowDown : Equal;
+  const Icon = by > 0 ? ArrowUp : ArrowDown;
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-0.5 font-mono text-xs font-medium",
-        by > 0 ? "text-up" : by < 0 ? "text-down" : "text-muted-foreground",
+        "inline-flex h-5.5 items-center gap-0.5 rounded-full px-2 font-mono text-xs font-bold",
+        solid
+          ? by > 0
+            ? "bg-ink text-[#56d364]"
+            : "bg-ink text-[#ff9b94]"
+          : by > 0
+            ? "bg-up/15 text-up"
+            : "bg-down/15 text-down",
       )}
     >
-      <Icon className="size-3" aria-hidden />
-      <span aria-hidden>{by ? Math.abs(by) : ""}</span>
+      <Icon className="size-3.5" strokeWidth={3} aria-hidden />
+      <span className="sr-only">{by > 0 ? "Up" : "Down"} </span>
+      {Math.abs(by)}
       <span className="sr-only">
-        {by ? `${by > 0 ? "Up" : "Down"} ${Math.abs(by)} places` : "No change"}
+        {" "}
+        {Math.abs(by) === 1 ? "place" : "places"}
       </span>
+    </span>
+  );
+}
+const work = [
+  ["commits", GitCommitHorizontal],
+  ["pull requests", GitPullRequest],
+  ["issues", CircleDot],
+] as const;
+// What earned this week's points.
+export function Gains({ week }: { week?: Entry["week"] }) {
+  if (!week?.some(Boolean))
+    return <span className="text-muted-foreground">No activity yet</span>;
+  return (
+    <span className="inline-flex flex-wrap gap-x-3 gap-y-1">
+      {work.map(
+        ([label, Icon], i) =>
+          !!week[i] && (
+            <span key={label} className="inline-flex items-center gap-1">
+              <Icon className="size-4 text-muted-foreground" aria-hidden />
+              <span className="font-mono">{number(week[i])}</span>
+              <span className="sr-only">{label}</span>
+            </span>
+          ),
+      )}
     </span>
   );
 }
@@ -54,7 +108,53 @@ export function DormantTag() {
     </Badge>
   );
 }
-export function Countdown() {
+// A year of contributions, shaded against the person's own busiest days as GitHub does.
+export function Graph({
+  activity,
+  className,
+}: {
+  activity: Activity | null | "failed";
+  className?: string;
+}) {
+  const ok = activity && activity !== "failed";
+  const days = ok
+    ? readCalendar(activity.calendar).days.map((d) => d.count)
+    : Array<number>(371).fill(0);
+  const active = days.filter(Boolean).sort((a, b) => a - b);
+  const cut = [0.25, 0.5, 0.75].map(
+    (q) => active[Math.floor(active.length * q)],
+  );
+  // A first week that starts midweek still lines up by weekday.
+  const skip = ok
+    ? new Date(activity.calendar.weeks[0]?.firstDay ?? 0).getUTCDay()
+    : 0;
+  return (
+    <svg
+      viewBox={`0 0 ${Math.ceil((days.length + skip) / 7) * 10 - 2} 68`}
+      className={cn("block w-full", !activity && "animate-pulse", className)}
+      role="img"
+      aria-label={
+        ok
+          ? `${number(activity.calendar.totalContributions)} contributions in the past year`
+          : "Contribution graph not loaded"
+      }
+    >
+      {days.map((n, i) => (
+        <rect
+          key={i}
+          x={Math.floor((i + skip) / 7) * 10}
+          y={((i + skip) % 7) * 10}
+          width="8"
+          height="8"
+          rx="1.5"
+          fill={`var(--heat-${n ? 1 + cut.filter((c) => n > c).length : 0})`}
+        />
+      ))}
+    </svg>
+  );
+}
+const letters = ["M", "T", "W", "T", "F", "S", "S"];
+export function WeekClock() {
   const [now, tick] = useState(0);
   useEffect(() => {
     tick(Date.now());
@@ -62,26 +162,46 @@ export function Countdown() {
     return () => clearInterval(timer);
   }, []);
   const left = now ? Math.floor((weekEnd(now) - now) / 1000) : 0;
-  const parts = [
-    ["days", Math.floor(left / 86400)],
-    ["hrs", Math.floor(left / 3600) % 24],
-    ["min", Math.floor(left / 60) % 60],
-    ["sec", left % 60],
-  ] as const;
+  const end = weekEnd(now);
+  const from = weekFrom(new Date(end - 7 * 864e5).toISOString().slice(0, 10));
+  const length = Math.round((end - Date.parse(from)) / 864e5);
+  const passed = now ? length - left / 86400 : 0;
+  const two = (n: number) => (now ? String(n).padStart(2, "0") : "––");
   return (
-    <div role="timer" aria-label="Time left this week">
-      <p className="text-sm text-muted-foreground md:whitespace-nowrap">
+    <div className="w-full lg:w-96">
+      <p className="text-sm text-muted-foreground">
         This week ends Monday, 5:30 AM Sri Lanka time
       </p>
-      <div className="mt-2 flex gap-3 min-[360px]:gap-5">
-        {parts.map(([unit, n]) => (
-          <div key={unit} className="flex items-baseline gap-1">
-            <span className="font-mono text-3xl font-semibold tabular-nums">
-              {now ? String(n).padStart(2, "0") : "––"}
+      <p
+        role="timer"
+        aria-label="Time left this week"
+        className="mt-1 flex items-baseline font-mono text-4xl font-extrabold tabular-nums sm:text-5xl"
+      >
+        {two(Math.floor(left / 86400))}
+        <span className="mr-3 text-xl text-muted-foreground">d</span>
+        {two(Math.floor(left / 3600) % 24)}
+        <span className="text-muted-foreground">:</span>
+        {two(Math.floor(left / 60) % 60)}
+        <span className="text-muted-foreground">:</span>
+        {two(left % 60)}
+      </p>
+      <div aria-hidden className="mt-4 flex gap-1.5">
+        {letters.slice(7 - length).map((day, i) => {
+          const part = Math.min(1, Math.max(0, passed - i)) * 100;
+          return (
+            <span key={i} className="flex-1 text-center">
+              <span
+                className="block h-7 rounded-sm"
+                style={{
+                  background: `linear-gradient(90deg,var(--heat-${part < 100 ? 4 : 3}) ${part}%,var(--heat-0) ${part}%)`,
+                }}
+              />
+              <span className="mt-1 block text-xs text-muted-foreground">
+                {day}
+              </span>
             </span>
-            <span className="text-sm text-muted-foreground">{unit}</span>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

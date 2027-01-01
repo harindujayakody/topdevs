@@ -22,7 +22,8 @@ A national board built from public GitHub data: people are listed without signin
 
 - Weeks run Monday 05:30 to Monday 05:30 Sri Lanka time, which is Monday 00:00 UTC.
 - Weekly points: commits 3, pull requests 5, issues 2. At most 200 commits and 50 pull requests count per person each week. Agreed by the owner.
-- Overall score covers the past year and adds stars and followers.
+- Overall points cover the past year and add stars and followers. Each activity has a limit, set in `app/points.ts`.
+- The first weekly race counts from 31 December 2026. Agreed by the owner.
 - People with no activity in 90 days are Dormant: unranked and listed in their own tab, with a tag in the all-time list.
 
 ## Capabilities and Constraints

@@ -1,4 +1,5 @@
-import { claim, github, SCORE, type Env } from "./github";
+import { claim, github, type Env } from "./github";
+import { weekFrom } from "../app/points";
 
 const DAY = 86_400_000;
 // A week runs Monday 05:30 to Monday 05:30 in Sri Lanka, which is Monday 00:00 UTC.
@@ -25,7 +26,7 @@ async function fetchCounts(e: Env, week: string, rows: Row[]) {
           `u${i}:user(login:${JSON.stringify(r.login)}){databaseId contributionsCollection(from:$from,to:$to){totalCommitContributions totalPullRequestContributions totalIssueContributions}}`,
       )
       .join(" ")}}`,
-    { from: week + "T00:00:00Z", to: end },
+    { from: weekFrom(week) + "T00:00:00Z", to: end },
   );
   if (
     !result.data ||
@@ -49,15 +50,9 @@ async function fetchCounts(e: Env, week: string, rows: Row[]) {
 }
 
 export async function countWeek(e: Env, now = Date.now()) {
-  const last = weekStart(now, 1);
-  const opened = await e.DB.prepare("INSERT OR IGNORE INTO weeks(week) VALUES(?)")
-    .bind(last)
+  await e.DB.prepare("INSERT OR IGNORE INTO weeks(week) VALUES(?)")
+    .bind(weekStart(now, 1))
     .run();
-  // A new week has begun, so remember where everyone stood.
-  if (opened.meta.changes)
-    await e.DB.prepare(
-      `UPDATE developers SET was=(SELECT place FROM (SELECT gid,row_number() OVER (ORDER BY ${SCORE} DESC,rowid) place FROM developers WHERE profile IS NOT NULL AND json_extract(profile,'$.dormant') IS NOT 1) ranked WHERE ranked.gid=developers.gid)`,
-    ).run();
   // Finish ended weeks first, newest first, then keep the running week fresh.
   const state = (await e.DB.prepare(
     "SELECT week,after,tries FROM weeks WHERE winners IS NULL AND (week='live' OR week>=?) ORDER BY week='live',week DESC LIMIT 1",
@@ -123,7 +118,7 @@ WHERE commits<>excluded.commits OR prs<>excluded.prs OR issues<>excluded.issues`
 export async function weeks(e: Env, now = Date.now()) {
   const week = weekStart(now);
   const person =
-    "d.login,d.profile->>'name' name,d.profile->>'avatar_url' avatar_url";
+    "d.login,d.gid id,d.profile->>'name' name";
   const [current, past] = await e.DB.batch<Record<string, unknown>>([
     e.DB.prepare(
       `SELECT ${person},w.commits,w.prs,w.issues,w.points,p.place was FROM (SELECT * FROM weekly WHERE week=?1 ORDER BY points DESC,prs DESC,commits DESC,gid LIMIT 100) w JOIN developers d ON d.gid=w.gid LEFT JOIN (SELECT gid,row_number() OVER (ORDER BY points DESC,prs DESC,commits DESC,gid) place FROM weekly WHERE week=?2) p ON p.gid=w.gid ORDER BY w.points DESC,w.prs DESC,w.commits DESC,w.gid`,

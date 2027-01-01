@@ -10,85 +10,80 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Avatar, DormantTag, Move } from "./parts";
-import { number, type Person } from "./data";
+import { number, read, type Column, type Entry } from "./data";
+import { Leaders } from "./leaders";
+import { Avatar, DormantTag, Gains, Move } from "./parts";
 
-export type Column = { label: string; key: string };
-export type Entry = Pick<Person, "login" | "name" | "avatar_url" | "was"> & {
-  dormant?: boolean;
-  top_languages?: string[];
-  rank: number;
-};
-const colors: Record<string, string> = {
-  TypeScript: "#367ac2",
-  Python: "#4385aa",
-  JavaScript: "#e8bc28",
-  Java: "#bc6931",
-  Dart: "#12b4ce",
-  Go: "#0db0bb",
-  PHP: "#8276b1",
-  Rust: "#d07855",
-  HTML: "#ea643e",
-  Kotlin: "#a466dd",
-};
-const read = (row: Entry, key: string) =>
-  (row as unknown as Record<string, number | undefined>)[key];
-
+// Every list on the site: the top 3 as metal panels, then one table.
 // `byRank` lists are ranked by whichever column is sorted, such as the all-time top 50.
 export function Board({
   rows,
   columns,
+  leaders = false,
+  reasons = false,
   byRank = false,
-  max = Infinity,
+  filter = "",
+  more,
   empty,
   onOpen,
 }: {
   rows: Entry[];
   columns: Column[];
+  leaders?: boolean;
+  reasons?: boolean;
   byRank?: boolean;
-  max?: number;
+  filter?: string;
+  // Set while only the first part of the list is loaded.
+  more?: () => void;
   empty: React.ReactNode;
   onOpen: (login: string) => void;
 }) {
   const [key, sort] = useState(columns[0].key);
   const [reverse, flip] = useState(false);
-  const [limit, more] = useState(50);
-  useEffect(() => more(50), [rows, key, reverse]);
+  const [limit, extend] = useState(50);
+  useEffect(() => extend(50), [filter, key, reverse]);
   let sorted = [...rows].sort(
     (a, b) => (read(b, key) ?? -1) - (read(a, key) ?? -1),
   );
   if (byRank)
     sorted = sorted
       .filter((r) => read(r, key))
-      .slice(0, max)
-      .map((r, i) => ({ ...r, rank: i + 1, was: null }));
+      .slice(0, 50)
+      .map((r, i) => ({ ...r, rank: i + 1 }));
   // People without stats stay last in either direction.
   if (reverse)
     sorted = [
       ...sorted.filter((r) => read(r, key) != null).reverse(),
       ...sorted.filter((r) => read(r, key) == null),
     ];
-  const Arrow = reverse ? ArrowUp : ArrowDown;
-  if (!rows.length || !sorted.length)
+  if (!sorted.length)
     return (
-      <div className="rounded-2xl border bg-card px-6 py-14 text-center text-muted-foreground">
+      <div className="rounded-md border bg-card px-6 py-14 text-center text-muted-foreground">
         {empty}
       </div>
     );
+  const value = columns.find((c) => c.key === key)!;
+  const top =
+    leaders &&
+    !reverse &&
+    sorted.length >= 3 &&
+    (byRank || key === columns[0].key);
+  const listed = top ? sorted.slice(3) : sorted;
+  const Arrow = reverse ? ArrowUp : ArrowDown;
+  function choose(next: string, backwards: boolean) {
+    flip(backwards);
+    sort(next);
+    // Part of a list cannot be sorted another way.
+    if (next !== columns[0].key || backwards) more?.();
+  }
   return (
     <>
       <div className="mb-3 flex items-center justify-end gap-2 lg:hidden">
         <span id="sort" className="text-sm text-muted-foreground">
-          Show
+          Rank by
         </span>
-        <Select
-          value={key}
-          onValueChange={(next) => {
-            flip(false);
-            sort(next);
-          }}
-        >
-          <SelectTrigger aria-labelledby="sort" className="bg-card">
+        <Select value={key} onValueChange={(next) => choose(next, false)}>
+          <SelectTrigger aria-labelledby="sort" className="bg-muted">
             <SelectValue />
           </SelectTrigger>
           <SelectContent position="popper" align="end">
@@ -100,137 +95,159 @@ export function Board({
           </SelectContent>
         </Select>
       </div>
-      <div className="overflow-hidden rounded-2xl border bg-card">
-        <table className="w-full table-fixed text-sm">
-          <thead className="border-b text-muted-foreground">
-            <tr>
-              <th className="w-16 py-3 pl-4 text-left font-medium sm:w-24 sm:pl-6">
-                Rank
-              </th>
-              <th className="py-3 text-left font-medium">Developer</th>
-              <th className="hidden w-32 py-3 text-left font-medium xl:table-cell">
-                Language
-              </th>
-              {columns.map((c) => (
-                <th
-                  key={c.key}
-                  aria-sort={
-                    key !== c.key
-                      ? undefined
-                      : reverse
-                        ? "ascending"
-                        : "descending"
-                  }
-                  className={cn(
-                    "w-28 pr-4 text-right font-medium sm:pr-6 lg:w-25 lg:pr-4 xl:w-28 xl:pr-6",
-                    key !== c.key && "hidden lg:table-cell",
-                  )}
-                >
-                  <button
-                    onClick={() => {
-                      flip(key === c.key && !reverse);
-                      sort(c.key);
-                    }}
+      {top && (
+        <Leaders
+          people={sorted.slice(0, 3)}
+          value={value}
+          facts={columns.filter((c) => c.key !== key).slice(0, 4)}
+          onOpen={onOpen}
+        />
+      )}
+      {!!listed.length && (
+        <div className="overflow-hidden rounded-md border bg-card">
+          <table className="w-full table-fixed">
+            <thead className="border-b bg-muted text-sm text-muted-foreground">
+              <tr>
+                <th className="w-16 py-3 pl-4 text-left font-semibold sm:w-32 sm:pl-6">
+                  Rank
+                </th>
+                <th className="py-3 text-left font-semibold">Developer</th>
+                {reasons && (
+                  <th className="hidden w-52 py-3 text-left font-semibold xl:table-cell">
+                    Earned this week
+                  </th>
+                )}
+                {columns.map((c) => (
+                  <th
+                    key={c.key}
+                    aria-sort={
+                      key !== c.key
+                        ? undefined
+                        : reverse
+                          ? "ascending"
+                          : "descending"
+                    }
                     className={cn(
-                      "inline-flex items-center gap-1 py-3 transition-colors hover:text-foreground",
-                      key === c.key && "text-foreground",
+                      "w-28 pr-4 text-right font-semibold sm:pr-6 lg:w-27",
+                      key !== c.key && "hidden lg:table-cell",
                     )}
                   >
-                    {key === c.key && (
-                      <Arrow className="size-3.5" aria-hidden />
-                    )}
-                    {c.label}
-                  </button>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.slice(0, limit).map((p) => (
-              <tr
-                key={p.login}
-                className={cn(
-                  "relative border-b transition-colors last:border-0 hover:bg-muted",
-                  p.rank > 0 && p.rank < 4 && `place-${p.rank}`,
-                )}
-              >
-                <td className="py-3 pl-4 sm:pl-6">
-                  <span className="flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-2">
-                    <span
+                    <button
+                      onClick={() => choose(c.key, key === c.key && !reverse)}
                       className={cn(
-                        "font-mono font-semibold",
-                        p.rank > 0 && p.rank < 4
-                          ? "text-(--metal)"
-                          : "text-muted-foreground",
+                        "inline-flex items-center gap-1 py-3 hover:text-foreground",
+                        key === c.key && "text-foreground",
                       )}
                     >
-                      {p.rank || "–"}
-                    </span>
-                    <Move now={p.rank} was={p.was} />
-                  </span>
-                </td>
-                <td className="py-3">
-                  <span className="flex min-w-0 items-center gap-3">
-                    <Avatar p={p} />
-                    <span className="min-w-0">
-                      <button
-                        onClick={() => onOpen(p.login)}
-                        className="block max-w-full truncate text-left font-medium after:absolute after:inset-0"
-                      >
-                        {p.name || p.login}
-                      </button>
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-                        <span className="truncate">@{p.login}</span>
-                        {/* The Dormant tab already says it. */}
-                        {byRank && p.dormant && <DormantTag />}
-                      </span>
-                    </span>
-                  </span>
-                </td>
-                <td className="hidden py-3 text-muted-foreground xl:table-cell">
-                  {p.top_languages?.[0] && (
-                    <span className="flex items-center gap-2">
-                      <span
-                        className="size-2 shrink-0 rounded-full"
-                        style={{
-                          background: colors[p.top_languages[0]] || "#598775",
-                        }}
-                      />
-                      <span className="truncate">{p.top_languages[0]}</span>
-                    </span>
-                  )}
-                </td>
-                {columns.map((c) => {
-                  const n = read(p, c.key);
-                  return (
-                    <td
-                      key={c.key}
-                      className={cn(
-                        "pr-4 text-right font-mono tabular-nums sm:pr-6 lg:pr-4 xl:pr-6",
-                        key === c.key
-                          ? "font-semibold"
-                          : "hidden text-muted-foreground lg:table-cell",
+                      {key === c.key && (
+                        <Arrow className="size-4" aria-hidden />
                       )}
-                    >
-                      {n == null ? (
-                        <span className="font-sans font-normal text-muted-foreground">
-                          Pending
-                        </span>
-                      ) : (
-                        number(n)
-                      )}
-                    </td>
-                  );
-                })}
+                      {c.label}
+                    </button>
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {sorted.length > limit && (
+            </thead>
+            <tbody>
+              {listed.slice(0, limit).map((p) => {
+                const medal = !!p.rank && p.rank < 4;
+                return (
+                  <tr
+                    key={p.login}
+                    className={cn(
+                      "relative border-b transition-colors last:border-0 hover:bg-muted",
+                      medal && `metal-row place-${p.rank}`,
+                    )}
+                  >
+                    <td className="py-3 pl-4 sm:pl-6">
+                      <span className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
+                        <span
+                          className={cn(
+                            "font-mono text-lg font-extrabold",
+                            medal &&
+                              "grid size-8 place-items-center rounded-full bg-metal text-ink",
+                            !p.rank && "text-muted-foreground",
+                          )}
+                        >
+                          {p.rank || "–"}
+                        </span>
+                        <Move now={p.rank} was={p.was} />
+                      </span>
+                    </td>
+                    <td className="py-3">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <Avatar p={p} />
+                        <span className="min-w-0">
+                          <button
+                            onClick={() => onOpen(p.login)}
+                            className="line-clamp-2 max-w-full text-left leading-snug font-semibold wrap-break-word sm:line-clamp-1 after:absolute after:inset-0"
+                          >
+                            {p.name || p.login}
+                          </button>
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                            <span className="truncate">
+                              @{p.login}
+                              {p.languages?.[0] && (
+                                <span className="hidden sm:inline">
+                                  , {p.languages[0]}
+                                </span>
+                              )}
+                            </span>
+                            {byRank && p.dormant && <DormantTag />}
+                          </span>
+                        </span>
+                      </span>
+                    </td>
+                    {reasons && (
+                      <td className="hidden py-3 pr-4 text-sm xl:table-cell">
+                        {p.rank ? <Gains week={p.week} /> : null}
+                      </td>
+                    )}
+                    {columns.map((c, i) => {
+                      const n = read(p, c.key);
+                      return (
+                        <td
+                          key={c.key}
+                          className={cn(
+                            "pr-4 text-right font-mono tabular-nums sm:pr-6",
+                            key === c.key
+                              ? "text-lg font-extrabold"
+                              : "hidden text-sm text-muted-foreground lg:table-cell",
+                          )}
+                        >
+                          {n == null ? (
+                            <span className="font-sans text-sm font-normal text-muted-foreground">
+                              Pending
+                            </span>
+                          ) : (
+                            number(n)
+                          )}
+                          {i === 0 && !!p.gained && (
+                            <span className="block text-xs font-bold text-up">
+                              +{number(p.gained)}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {(listed.length > limit || more) && (
         <div className="mt-5 text-center">
-          <Button variant="outline" onClick={() => more((n) => n + 50)}>
-            Show {Math.min(50, sorted.length - limit)} more
+          <Button
+            variant="outline"
+            size="lg"
+            onClick={() => {
+              extend((n) => n + 50);
+              if (listed.length <= limit + 50) more?.();
+            }}
+          >
+            Show more
           </Button>
         </div>
       )}
