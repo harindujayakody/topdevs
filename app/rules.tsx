@@ -29,7 +29,7 @@ const notes: [LucideIcon, string, string][] = [
   [
     Moon,
     "Dormant",
-    "No activity in 90 days means no rank. We check for new activity weekly, or you can join with GitHub to return right away.",
+    "No activity in 90 days means no points and no rank. We check for new activity weekly, or you can join with GitHub to return right away.",
   ],
 ];
 

@@ -146,14 +146,16 @@ export function DormantTag() {
 export function Graph({
   activity,
   className,
+  onDay,
 }: {
   activity: Activity | null | "failed";
   className?: string;
+  // Called with the day under the pointer.
+  onDay?: (day: { count: number; date: Date } | null) => void;
 }) {
   const ok = activity && activity !== "failed";
-  const days = ok
-    ? readCalendar(activity.calendar).days.map((d) => d.count)
-    : Array<number>(371).fill(0);
+  const calendar = ok ? readCalendar(activity.calendar).days : [];
+  const days = ok ? calendar.map((d) => d.count) : Array<number>(371).fill(0);
   const active = days.filter(Boolean).sort((a, b) => a - b);
   const cut = [0.25, 0.5, 0.75].map(
     (q) => active[Math.floor(active.length * q)],
@@ -167,6 +169,7 @@ export function Graph({
       viewBox={`0 0 ${Math.ceil((days.length + skip) / 7) * 10 - 2} 68`}
       className={cn("block w-full", !activity && "animate-pulse", className)}
       role="img"
+      onPointerLeave={() => onDay?.(null)}
       aria-label={
         ok
           ? `${number(activity.calendar.totalContributions)} contributions in the past year`
@@ -181,13 +184,15 @@ export function Graph({
           width="8"
           height="8"
           rx="1.5"
+          onPointerEnter={onDay && ok ? () => onDay(calendar[i]) : undefined}
+          className={onDay && "hover:stroke-foreground"}
           fill={`var(--heat-${n ? 1 + cut.filter((c) => n > c).length : 0})`}
         />
       ))}
     </svg>
   );
 }
-const letters = ["M", "T", "W", "T", "F", "S", "S"];
+const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export function WeekClock() {
   const [now, tick] = useState(0);
   useEffect(() => {
@@ -220,7 +225,7 @@ export function WeekClock() {
         {two(left % 60)}
       </p>
       <div aria-hidden className="mt-4 flex gap-1.5">
-        {letters.slice(7 - length).map((day, i) => {
+        {weekdays.slice(7 - length).map((day, i) => {
           const part = Math.min(1, Math.max(0, passed - i)) * 100;
           return (
             <span key={i} className="flex-1 text-center">
