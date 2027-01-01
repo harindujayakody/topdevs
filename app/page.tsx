@@ -11,6 +11,7 @@ import {
   Search,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -283,7 +284,7 @@ export default function Home() {
         <Board
           key={view}
           rows={shown}
-          columns={overall}
+          columns={view === "dormant" ? overall.slice(1) : overall}
           leaders={view === "ranking" && !filtered}
           reasons={view === "ranking"}
           filter={text + language}
@@ -513,8 +514,8 @@ export default function Home() {
             </TabsContent>
             <TabsContent value="dormant">
               <Intro>
-                No public activity in the last 90 days, so not ranked. New
-                activity brings people back.
+                No public activity in the last 90 days, so no points and no
+                rank. New activity brings both back.
               </Intro>
               {list}
             </TabsContent>
@@ -579,11 +580,19 @@ export default function Home() {
         onOpenChange={(next) => !next && show("")}
       >
         <DialogContent
+          // Start on the popup itself, so no number is picked before anyone asks.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).focus();
+          }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             if (opener.current instanceof HTMLElement) opener.current.focus();
           }}
-          className="max-h-[calc(100dvh-2rem)] grid-cols-1 gap-0 overflow-y-auto rounded-lg bg-card p-0 [scrollbar-width:thin] sm:max-w-3xl [&>button:last-child]:top-2 [&>button:last-child]:right-2 [&>button:last-child]:grid [&>button:last-child]:size-10 [&>button:last-child]:place-items-center [&>button:last-child]:opacity-100"
+          className={cn(
+            "max-h-[calc(100dvh-2rem)] grid-cols-1 gap-0 overflow-y-auto rounded-lg bg-card p-0 [scrollbar-width:thin] [&>button:last-child]:top-2 [&>button:last-child]:right-2 [&>button:last-child]:grid [&>button:last-child]:size-10 [&>button:last-child]:place-items-center [&>button:last-child]:opacity-100",
+            login ? "sm:max-w-xl" : "sm:max-w-3xl",
+          )}
         >
           {login ? (
             <Profile
