@@ -12,10 +12,10 @@ import {
 } from "@/components/ui/select";
 import { number, read, type Column, type Entry } from "./data";
 import { Leaders } from "./leaders";
-import { Avatar, DormantTag, Gains, Move } from "./parts";
+import { Avatar, DormantTag, Gains, Language, Move, Progress } from "./parts";
 
 // Every list on the site: the top 3 as metal panels, then one table.
-// `byRank` lists are ranked by whichever column is sorted, such as the all-time top 50.
+// `byRank` lists are ranked by whichever column is sorted, such as the all-time top 100.
 export function Board({
   rows,
   columns,
@@ -40,15 +40,15 @@ export function Board({
 }) {
   const [key, sort] = useState(columns[0].key);
   const [reverse, flip] = useState(false);
-  const [limit, extend] = useState(50);
-  useEffect(() => extend(50), [filter, key, reverse]);
+  const [limit, extend] = useState(100);
+  useEffect(() => extend(100), [filter, key, reverse]);
   let sorted = [...rows].sort(
     (a, b) => (read(b, key) ?? -1) - (read(a, key) ?? -1),
   );
   if (byRank)
     sorted = sorted
       .filter((r) => read(r, key))
-      .slice(0, 50)
+      .slice(0, 100)
       .map((r, i) => ({ ...r, rank: i + 1 }));
   // People without stats stay last in either direction.
   if (reverse)
@@ -176,7 +176,7 @@ export function Board({
                     </td>
                     <td className="py-3">
                       <span className="flex min-w-0 items-center gap-3">
-                        <Avatar p={p} />
+                        <Avatar p={p} className="max-[359px]:hidden" />
                         <span className="min-w-0">
                           <button
                             onClick={() => onOpen(p.login)}
@@ -185,14 +185,8 @@ export function Board({
                             {p.name || p.login}
                           </button>
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                            <span className="truncate">
-                              @{p.login}
-                              {p.languages?.[0] && (
-                                <span className="hidden sm:inline">
-                                  , {p.languages[0]}
-                                </span>
-                              )}
-                            </span>
+                            <span className="truncate">@{p.login}</span>
+                            <Language name={p.languages?.[0]} />
                             {byRank && p.dormant && <DormantTag />}
                           </span>
                         </span>
@@ -200,7 +194,14 @@ export function Board({
                     </td>
                     {reasons && (
                       <td className="hidden py-3 pr-4 text-sm xl:table-cell">
-                        {p.rank ? <Gains week={p.week} /> : null}
+                        {!!p.rank && (
+                          <>
+                            <Gains week={p.week} />
+                            <span className="mt-0.5 block text-xs">
+                              <Progress race={p.race} />
+                            </span>
+                          </>
+                        )}
                       </td>
                     )}
                     {columns.map((c, i) => {

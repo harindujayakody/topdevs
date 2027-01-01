@@ -14,7 +14,7 @@ const notes: [LucideIcon, string, string][] = [
   [
     CalendarDays,
     "This week",
-    "Everyone starts from zero on Monday at 5:30 AM, Sri Lanka time. Only that week’s commits, pull requests and issues count, up to 200 commits and 50 pull requests.",
+    "Weeks start on Monday at 12:00 AM and end on Sunday at 11:59 PM, global time (UTC). Everyone starts from zero. Only that week’s commits, pull requests and issues count, up to 200 commits and 50 pull requests.",
   ],
   [
     ArrowUpDown,

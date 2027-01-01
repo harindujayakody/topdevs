@@ -23,5 +23,6 @@ export function streaks(days: number[]) {
 }
 
 // The first weekly race opened partway through its week, on 31 December 2026.
+export const FIRST_WEEK = "2026-12-28";
 export const weekFrom = (week: string) =>
-  week === "2026-12-28" ? "2026-12-31" : week;
+  week === FIRST_WEEK ? "2026-12-31" : week;

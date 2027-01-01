@@ -29,8 +29,8 @@ const COUNTS = Object.keys(FIELDS)
 // SQLite builds the JSON as text: parsing thousands of profiles here would exceed the CPU limit.
 const list = (dormant: boolean) => `WITH s AS MATERIALIZED(
 SELECT d.rowid id,d.updated,d.profile IS NOT NULL ready,d.profile->'top_languages' languages,${points()} points,${points(true)} old,
-json_object(${PERSON},${COUNTS},'points',${points()},'week',json_array(coalesce(w.commits,0),coalesce(w.prs,0),coalesce(w.issues,0)),'gained',(${points()})-(${points(true)})) person
-FROM developers d LEFT JOIN weekly w ON w.week=?1 AND w.gid=d.gid WHERE d.login NOT LIKE '${placeholder}%' AND ${DORMANT} ${dormant ? "" : "NOT"} 1
+json_object(${PERSON},${COUNTS},'points',${points()},'week',json_array(coalesce(w.commits,0),coalesce(w.prs,0),coalesce(w.issues,0)),'race',json_array(coalesce(w.points,0),coalesce(l.points,0)),'gained',(${points()})-(${points(true)})) person
+FROM developers d LEFT JOIN weekly w ON w.week=?1 AND w.gid=d.gid LEFT JOIN weekly l ON l.week=?2 AND l.gid=d.gid WHERE d.login NOT LIKE '${placeholder}%' AND ${DORMANT} ${dormant ? "" : "NOT"} 1
 ),r AS MATERIALIZED(SELECT *,row_number() OVER (ORDER BY points DESC,id) place,row_number() OVER (ORDER BY old DESC,id) was FROM s),
 j AS (SELECT place,${dormant ? "json_set(person,'$.rank',0,'$.dormant',json('true'))" : "iif(ready,json_set(person,'$.rank',place,'$.was',was),json_set(person,'$.rank',0))"} person FROM r ORDER BY place)`;
 
@@ -40,7 +40,7 @@ export async function board(e: Env, ready: boolean) {
 (SELECT count(*) FROM s WHERE ready) ranked,(SELECT count(*) FROM s WHERE NOT ready) pending,(SELECT max(updated) FROM s) updated,
 (SELECT json_group_array(value) FROM (SELECT DISTINCT l.value FROM s,json_each(s.languages) l ORDER BY 1)) languages`,
   )
-    .bind(weekStart(Date.now()))
+    .bind(weekStart(Date.now()), weekStart(Date.now(), 1))
     .first<Record<string, string | number | null>>())!;
   return `{"ready":${ready},"ranked":${row.ranked},"pending":${row.pending},"updated":${JSON.stringify(row.updated)},"languages":${row.languages},"people":${row.people}}`;
 }
@@ -50,13 +50,13 @@ export async function everyone(e: Env, dormant: boolean) {
   const { results } = await e.DB.prepare(
     `${list(dormant)} SELECT group_concat(person ORDER BY place) part FROM j GROUP BY place/1000 ORDER BY place/1000`,
   )
-    .bind(weekStart(Date.now()))
+    .bind(weekStart(Date.now()), weekStart(Date.now(), 1))
     .all<{ part: string }>();
   return `{"people":[${results.map((r) => r.part).join()}]}`;
 }
 
 // Equal numbers go to whoever has more lifetime commits, here and through the row order.
-// Everyone in the top 50 of at least one lifetime total or streak, dormant people included.
+// Everyone in the top 100 of at least one lifetime total or streak, dormant people included.
 const RECORDS = {
   commits: "d.past_commits+(d.profile->>'commits_since_january')",
   prs: "(d.profile->>'total_prs')",
@@ -79,7 +79,7 @@ export async function records(e: Env) {
           `row_number() OVER (ORDER BY ${RECORDS[key as keyof typeof RECORDS]} DESC,${RECORDS.commits} DESC,d.rowid) ${key}`,
       )
       .join()} FROM developers d WHERE d.profile IS NOT NULL AND d.login NOT LIKE '${placeholder}%')
-SELECT group_concat(person ORDER BY commits) part FROM s WHERE min(${keys.join()})<=50`,
+SELECT group_concat(person ORDER BY commits) part FROM s WHERE min(${keys.join()})<=100`,
   ).first<string>("part");
   return `{"people":[${part || ""}]}`;
 }

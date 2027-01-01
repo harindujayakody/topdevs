@@ -463,7 +463,9 @@ export default function Home() {
             <TabsContent value="week">
               <Intro>
                 {weeks && weekLabel(weeks.week) + ". "}Everyone starts from zero
-                each Monday. Arrows compare with last week’s final places.
+                each Monday.
+                {!!weeks?.past.length &&
+                  " Arrows compare with last week’s final places."}
               </Intro>
               {weeks ? (
                 <Board
@@ -494,14 +496,14 @@ export default function Home() {
                 <PastWinners past={weeks.past} onOpen={openPerson} />
               ) : (
                 <p className="rounded-md border bg-card px-6 py-14 text-center text-muted-foreground">
-                  Past weeks are still being counted. The first winners appear
-                  here when that finishes.
+                  The first race ends on Sunday at 11:59 PM UTC. Its top 10
+                  appear here once the final count is done.
                 </p>
               )}
             </TabsContent>
             <TabsContent value="all-time">
               <Intro>
-                The top 50 by totals since each person joined GitHub. Pick a
+                The top 100 by totals since each person joined GitHub. Pick a
                 column to rank by it.
               </Intro>
               {record(
@@ -527,7 +529,7 @@ export default function Home() {
               TopDevs counts public commits, pull requests, issues, stars and
               followers for Sri Lankan developers on GitHub. The overall ranking
               covers the past year. The weekly race starts from zero every
-              Monday at 5:30 AM.
+              Monday at 12:00 AM UTC.
             </p>
             <p>
               Most profiles came from community-submitted lists, so being here

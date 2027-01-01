@@ -195,7 +195,7 @@ async function signIn(origin) {
 }
 
 try {
-  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks", "0009_streaks"])
+  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks", "0009_streaks", "0010_fresh_start"])
     for (const sql of fs
       .readFileSync(`migrations/${f}.sql`, "utf8")
       .split(";")
@@ -256,12 +256,19 @@ try {
   assert.equal(await signIn(SELF), SELF + "/?joined=1&as=joiner");
   assert.equal(purges, 2);
 
-  // Weeks turn over on Monday 05:30 in Sri Lanka, which is Monday 00:00 UTC.
-  const turn = Date.parse("2027-01-11T05:30:00+05:30");
+  // Weeks end on Sunday 23:59 UTC and the next starts on Monday 00:00 UTC.
+  const turn = Date.parse("2027-01-11T00:00:00Z");
   assert.equal(weekStart(turn - 1), "2027-01-04");
   assert.equal(weekStart(turn), "2027-01-11");
   assert.equal(weekFrom("2026-12-28"), "2026-12-31");
   assert.equal(weekFrom("2027-01-04"), "2027-01-04");
+
+  // Nothing before the first race is counted or kept.
+  await countWeek(env, Date.parse("2027-01-02T00:00:00Z"));
+  assert.equal(asked[0], "2026-12-31T00:00:00Z");
+  assert.deepEqual((await DB.prepare("SELECT week FROM weeks").all()).results, [{ week: "live" }]);
+  asked = [];
+  await DB.prepare("UPDATE weeks SET after=0 WHERE week='live'").run();
 
   // Close one week: caps apply, and a handle that changed is still counted.
   await DB.prepare(
@@ -295,6 +302,7 @@ try {
   await DB.prepare(
     "INSERT INTO weekly(week,gid,commits,prs,issues,points) VALUES(?,'3',100,1,0,305)",
   ).bind(weekStart(Date.now())).run();
+  await DB.prepare("INSERT INTO weekly(week,gid,commits,prs,issues,points) VALUES(?,'3',50,0,0,150)").bind(weekStart(Date.now(), 1)).run();
   board = await (await call("/api/board")).json();
   assert.deepEqual(
     board.people
@@ -306,11 +314,12 @@ try {
       ["moved-again", 1508, 3, 2, 0, [0, 0, 0]],
     ],
   );
+  assert.deepEqual(board.people.find((p) => p.login === "joiner").race, [305, 150]);
   assert.deepEqual(
     await listed("/api/board/all"),
     board.people.map((p) => p.login),
   );
-  await DB.prepare("DELETE FROM weekly WHERE week=?").bind(weekStart(Date.now())).run();
+  await DB.prepare("DELETE FROM weekly WHERE gid='3'").run();
 
   // Streaks: broken, still running today, and not yet counted today.
   assert.deepEqual(streaks([1, 1, 1, 0, 1]), { best: 3, current: 1 });

@@ -21,6 +21,7 @@ import {
   type Activity,
   type Entry,
 } from "./data";
+import { COLORS } from "./languages";
 import { weekFrom } from "./points";
 
 export function Avatar({ p, className }: { p: Entry; className?: string }) {
@@ -101,6 +102,39 @@ export function Gains({ week }: { week?: Entry["week"] }) {
     </span>
   );
 }
+// Progress against the person's own last week. Empty until there is one to compare with.
+export function Progress({ race }: { race?: Entry["race"] }) {
+  if (!race?.[1]) return null;
+  const by = race[0] - race[1];
+  return by > 0 ? (
+    <span className="font-medium text-up">
+      <span className="font-mono">{number(by)}</span> more than last week
+    </span>
+  ) : (
+    <span className="text-muted-foreground">
+      {by ? (
+        <>
+          <span className="font-mono">{number(-by)}</span> to match last week
+        </>
+      ) : (
+        "Level with last week"
+      )}
+    </span>
+  );
+}
+export function Language({ name }: { name?: string }) {
+  if (!name) return null;
+  return (
+    <span className="inline-flex h-5.5 shrink-0 items-center gap-1.5 rounded-full border border-current/25 px-2 text-xs font-semibold text-foreground in-[.metal]:text-ink">
+      <span
+        aria-hidden
+        className="size-2.5 rounded-full ring-1 ring-current/40"
+        style={{ background: COLORS[name] || "var(--muted-foreground)" }}
+      />
+      {name}
+    </span>
+  );
+}
 export function DormantTag() {
   return (
     <Badge variant="outline" className="text-muted-foreground">
@@ -170,7 +204,7 @@ export function WeekClock() {
   return (
     <div className="w-full lg:w-96">
       <p className="text-sm text-muted-foreground">
-        This week ends Monday, 5:30 AM Sri Lanka time
+        This week ends Sunday, 11:59 PM UTC
       </p>
       <p
         role="timer"
