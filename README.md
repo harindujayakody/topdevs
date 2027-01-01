@@ -1,9 +1,6 @@
 <p align="center">
   <a href="https://topdevs.web.app">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="brand/logos/svg/horizontal-dark.svg">
-      <img src="brand/logos/svg/horizontal-light.svg" alt="TopDevs, Sri Lanka’s developer rankings" width="420">
-    </picture>
+    <img src="brand/social/github-preview.png" alt="TopDevs, Sri Lankan top developers on GitHub" width="100%">
   </a>
 </p>
 
@@ -23,6 +20,18 @@
 </p>
 
 [TopDevs](https://topdevs.web.app) is a public leaderboard of about 6,400 Sri Lankan developers, built from their public GitHub activity. Find someone by name, handle or language, then open their profile for a year of contributions and their totals.
+
+<p align="center">
+  <img src="brand/screenshots/ranking.png" width="100%" alt="TopDevs ranking of Sri Lankan top developers, with the top three on gold, silver and bronze panels">
+</p>
+
+<table>
+  <tr>
+    <td width="44%"><img src="brand/screenshots/profile.png" alt="Developer profile with a year of contributions, points and streaks"></td>
+    <td width="28%"><img src="brand/screenshots/phone-streaks.png" alt="Streaks list on a phone"></td>
+    <td width="28%"><img src="brand/screenshots/phone-all-time.png" alt="All-time top 100 on a phone"></td>
+  </tr>
+</table>
 
 ## What the leaderboard shows
 

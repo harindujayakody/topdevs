@@ -90,11 +90,62 @@ function Failed({ retry }: { retry: () => void }) {
     </div>
   );
 }
-function Loading() {
+// The shape of the real list, so nothing jumps when people arrive.
+function Loading({ leaders }: { leaders?: boolean }) {
   return (
-    <div role="status" aria-label="Loading developers" className="space-y-3">
-      <Skeleton className="h-52 rounded-lg" />
-      <Skeleton className="h-96 rounded-lg" />
+    <div role="status" aria-label="Loading developers">
+      {leaders && (
+        <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {[1, 2, 3].map((place) => (
+            <div
+              key={place}
+              className={cn(
+                "grid gap-x-10 gap-y-5 rounded-lg border bg-card p-5 sm:p-6",
+                place === 1 && "lg:col-span-2 lg:grid-cols-2 lg:items-center",
+              )}
+            >
+              <div className="flex items-center gap-4 sm:gap-5">
+                <Skeleton className="h-16 w-10" />
+                <Skeleton
+                  className={cn(
+                    "rounded-full",
+                    place === 1 ? "size-16 sm:size-28" : "size-14 sm:size-18",
+                  )}
+                />
+                <div className="flex-1 space-y-3">
+                  <Skeleton className="h-7 w-4/5 max-w-64" />
+                  <Skeleton className="h-4 w-1/2 max-w-36" />
+                </div>
+              </div>
+              <div>
+                <Skeleton
+                  className={place === 1 ? "h-12 w-44 sm:h-15" : "h-9 w-36"}
+                />
+                <Skeleton className="mt-4 aspect-[528/68] w-full" />
+                <Skeleton className="mt-3 h-5 w-56" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="overflow-hidden rounded-md border bg-card">
+        <div className="h-12 border-b bg-muted" />
+        {Array.from({ length: 10 }, (_, i) => (
+          <div
+            key={i}
+            className="flex h-28 items-center gap-3 border-b px-3 last:border-0 sm:px-6 md:h-17"
+          >
+            <Skeleton className="h-5 w-6 sm:mr-14" />
+            <Skeleton className="size-10 shrink-0 rounded-full" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-3/5 max-w-44" />
+              <Skeleton className="h-3 w-2/5 max-w-28" />
+            </div>
+            <Skeleton className="hidden h-4 w-24 md:block" />
+            <Skeleton className="h-5 w-14" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -280,7 +331,7 @@ export default function Home() {
       {source === "failed" ? (
         <Failed retry={view === "dormant" ? retryDormant : retryAll} />
       ) : !source ? (
-        <Loading />
+        <Loading leaders={view === "ranking"} />
       ) : (
         <Board
           key={view}
@@ -321,7 +372,7 @@ export default function Home() {
     records === "failed" ? (
       <Failed retry={retryRecords} />
     ) : !records ? (
-      <Loading />
+      <Loading leaders />
     ) : (
       <Board
         byRank
@@ -395,7 +446,10 @@ export default function Home() {
             <h1 className="max-w-3xl text-4xl leading-[1.05] font-extrabold sm:text-6xl">
               Sri Lankan top developers, ranked by GitHub activity
             </h1>
-            <p className="mt-5 min-h-6 text-muted-foreground">
+            <div className="mt-5 min-h-12 text-muted-foreground sm:min-h-6">
+              {state === "loading" && !front && (
+                <Skeleton className="h-5 w-72 max-w-full" />
+              )}
               {front && (
                 <>
                   <span className="font-mono font-bold text-foreground">
@@ -423,7 +477,7 @@ export default function Home() {
                       "."}
                 </>
               )}
-            </p>
+            </div>
           </div>
           <WeekClock />
         </section>
@@ -438,7 +492,11 @@ export default function Home() {
         {state === "failed" ? (
           <Failed retry={load} />
         ) : state === "loading" ? (
-          <Loading />
+          <>
+            <Skeleton className="mb-7 h-10 max-w-xl" />
+            <Skeleton className="mb-4 h-10" />
+            <Loading leaders />
+          </>
         ) : (
           <Tabs
             value={view}
@@ -536,7 +594,8 @@ export default function Home() {
               lists also cover stars, followers and streaks.
             </p>
             <p>
-              Most people were added from public GitHub data, so being here doesn’t mean someone signed up. Join with GitHub to confirm yours,
+              Most people were added from public GitHub data, so being here
+              doesn’t mean someone signed up. Join with GitHub to confirm yours,
               or{" "}
               <a
                 className="text-foreground underline underline-offset-4"
