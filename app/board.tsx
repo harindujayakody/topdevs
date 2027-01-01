@@ -242,6 +242,11 @@ export function Board({
                               +{number(p.gained)}
                             </span>
                           )}
+                          {i === 0 && p.gained == null && !!p.streak && (
+                            <span className="block font-sans text-xs font-medium whitespace-nowrap text-muted-foreground">
+                              +{number(p.streak)} streak
+                            </span>
+                          )}
                         </td>
                       );
                     })}

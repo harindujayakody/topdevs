@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { number, RULES } from "./points";
+import { number, RULES, STREAK_STEP } from "./points";
 
 const most = Math.max(...RULES.map((r) => r.each));
 const notes: [LucideIcon, string, string][] = [
@@ -24,7 +24,7 @@ const notes: [LucideIcon, string, string][] = [
   [
     Flame,
     "Streaks",
-    "Days in a row with at least one contribution, over the past year. Today can’t break a streak until it’s over. Ties go to the person with more all-time commits.",
+    "Days in a row with at least one contribution, over the past year. Today can’t break a streak until it’s over. From 4 January 2027, days in a row within a week also earn points.",
   ],
   [
     Moon,
@@ -45,7 +45,7 @@ export function Factors({ className }: { className?: string }) {
             className="font-mono text-4xl font-extrabold tracking-tighter"
             style={{ color: `var(--${r.key})` }}
           >
-            +{r.each}
+            +{r.key === "streak" ? STREAK_STEP : r.each}
           </span>
           <div>
             <p className="flex flex-wrap items-baseline justify-between gap-x-4">
@@ -56,23 +56,42 @@ export function Factors({ className }: { className?: string }) {
                     first <span className="font-mono">{number(r.max)}</span>{" "}
                     each week count
                   </>
+                ) : r.key === "streak" ? (
+                  "more each day in a row"
                 ) : (
                   "all count"
                 )}
               </span>
             </p>
-            <span
-              aria-hidden
-              className="mt-2 block h-2.5 overflow-hidden rounded-sm bg-(--heat-0)"
-            >
+            {r.key === "streak" ? (
+              <span className="mt-2 grid grid-cols-7 gap-0.5 text-center font-mono text-xs font-bold">
+                {[1, 2, 3, 4, 5, 6, 7].map((day) => (
+                  <span
+                    key={day}
+                    className="rounded-sm py-1"
+                    style={{
+                      background: `color-mix(in srgb, var(--streak) ${day * 7}%, var(--heat-0))`,
+                    }}
+                  >
+                    <span className="sr-only">Day {day}: </span>
+                    {day * STREAK_STEP}
+                  </span>
+                ))}
+              </span>
+            ) : (
               <span
-                className="block h-full rounded-sm"
-                style={{
-                  width: `${(r.each / most) * 100}%`,
-                  background: `var(--${r.key})`,
-                }}
-              />
-            </span>
+                aria-hidden
+                className="mt-2 block h-2.5 overflow-hidden rounded-sm bg-(--heat-0)"
+              >
+                <span
+                  className="block h-full rounded-sm"
+                  style={{
+                    width: `${(r.each / most) * 100}%`,
+                    background: `var(--${r.key})`,
+                  }}
+                />
+              </span>
+            )}
           </div>
         </li>
       ))}
@@ -88,9 +107,9 @@ export function Rules() {
         </DialogTitle>
         <DialogDescription className="mt-2 max-w-prose text-base">
           Everyone started from zero on 31 December 2026. Each week’s commits,
-          pull requests, issues and code reviews earn points, and your rank is
-          the total. Weekly limits stop automated work from deciding the
-          ranking.{" "}
+          pull requests, issues, code reviews and daily streaks earn points, and
+          your rank is the total. Weekly limits stop automated work from
+          deciding the ranking.{" "}
           <a
             className="text-foreground underline underline-offset-4"
             href="/ranking-factors"

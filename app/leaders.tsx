@@ -91,6 +91,12 @@ function Leader({
                 {c.unit}
               </span>
             ))}
+            {!!p.streak && (
+              <span>
+                <span className="font-mono font-bold">{number(p.streak)}</span>{" "}
+                streak points
+              </span>
+            )}
           </p>
         </div>
       </div>

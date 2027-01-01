@@ -5,7 +5,24 @@ export const RULES = [
   { key: "prs", label: "Pull requests", each: 5, max: 50 },
   { key: "issues", label: "Issues", each: 2, max: null },
   { key: "reviews", label: "Code reviews", each: 3, max: 50 },
+  // Already in points: see streakPoints.
+  { key: "streak", label: "Daily streak", each: 1, max: null },
 ] as const;
+
+// Each day in a row earns this much more than the day before, starting again every Monday.
+export const STREAK_STEP = 5;
+// The first week whose streaks earn points.
+export const STREAK_WEEK = "2027-01-04";
+export function streakPoints(week: string, days: number[]) {
+  if (week < STREAK_WEEK) return 0;
+  let run = 0;
+  let points = 0;
+  for (const n of days) {
+    run = n ? run + 1 : 0;
+    points += run * STREAK_STEP;
+  }
+  return points;
+}
 
 // Runs of days with a contribution, oldest day first.
 export function streaks(days: number[]) {

@@ -4,6 +4,7 @@ import {
   ArrowUp,
   CircleDot,
   MessageSquareCode,
+  Flame,
   GitCommitHorizontal,
   GitPullRequest,
 } from "lucide-react";
@@ -93,6 +94,7 @@ const work = [
   ["pull requests", GitPullRequest],
   ["issues", CircleDot],
   ["code reviews", MessageSquareCode],
+  ["streak points", Flame],
 ] as const;
 // What earned this week's points.
 export function Gains({ week }: { week?: Entry["week"] }) {
@@ -105,7 +107,10 @@ export function Gains({ week }: { week?: Entry["week"] }) {
           !!week[i] && (
             <span key={label} className="inline-flex items-center gap-1">
               <Icon className="size-4 text-muted-foreground" aria-hidden />
-              <span className="font-mono">{number(week[i])}</span>
+              <span className="font-mono">
+                {label === "streak points" && "+"}
+                {number(week[i])}
+              </span>
               <span className="sr-only">{label}</span>
             </span>
           ),

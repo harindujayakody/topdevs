@@ -16,14 +16,14 @@ const ZEROS = JSON.stringify(RULES.map(() => 0));
 // SQLite builds the JSON as text: parsing thousands of people here would exceed the CPU limit.
 // shortcut: every list adds up all saved weeks, store running totals if the races span more than a year or two.
 const RANKING = `WITH t AS MATERIALIZED(
-SELECT gid,sum(points) points,sum(commits) commits,sum(prs) prs,sum(issues) issues,sum(reviews) reviews,
+SELECT gid,sum(points) points,sum(commits) commits,sum(prs) prs,sum(issues) issues,sum(reviews) reviews,sum(streak) streak,
 json_array(${RULES.map(counted).join()}) counted,
 json_array(${RULES.map((r) => during("?1", r.key)).join()}) week,
 ${during("?1", "points")} gained,${during("?2", "points")} last FROM weekly WHERE week>='${FIRST_WEEK}' GROUP BY gid
 ),s AS MATERIALIZED(
 SELECT d.rowid id,d.updated,d.profile IS NOT NULL ready,d.profile->'top_languages' languages,
 coalesce(t.points,0) points,coalesce(t.prs,0) prs,coalesce(t.commits,0) commits,coalesce(t.points-t.gained,0) old,
-json_object(${PERSON},'points',coalesce(t.points,0),'commits',coalesce(t.commits,0),'prs',coalesce(t.prs,0),'issues',coalesce(t.issues,0),'reviews',coalesce(t.reviews,0),
+json_object(${PERSON},'points',coalesce(t.points,0),'commits',coalesce(t.commits,0),'prs',coalesce(t.prs,0),'issues',coalesce(t.issues,0),'reviews',coalesce(t.reviews,0),'streak',coalesce(t.streak,0),
 'counted',json(coalesce(t.counted,'${ZEROS}')),'week',json(coalesce(t.week,'${ZEROS}')),'gained',coalesce(t.gained,0),'race',json_array(coalesce(t.gained,0),coalesce(t.last,0))) person
 FROM developers d LEFT JOIN t ON t.gid=d.gid WHERE d.login NOT LIKE '${placeholder}%' AND ${DORMANT} NOT 1
 ),r AS MATERIALIZED(SELECT *,row_number() OVER (ORDER BY points DESC,prs DESC,commits DESC,id) place,row_number() OVER (ORDER BY old DESC,id) was FROM s),

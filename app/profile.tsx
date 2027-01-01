@@ -66,9 +66,13 @@ function Points({ p, ranked }: { p: Person; ranked: number }) {
   });
   const shown = parts.find((x) => x.key === on);
   const count = (x: (typeof parts)[number]) =>
-    (x.n > x.counted ? `${number(x.counted)} of ${number(x.n)}` : number(x.n)) +
-    " " +
-    (x.n === 1 ? x.label.slice(0, -1) : x.label).toLowerCase();
+    x.key === "streak"
+      ? "days in a row"
+      : (x.n > x.counted
+          ? `${number(x.counted)} of ${number(x.n)}`
+          : number(x.n)) +
+        " " +
+        (x.n === 1 ? x.label.slice(0, -1) : x.label).toLowerCase();
   return (
     <section onPointerLeave={() => point("")}>
       <div className="flex items-baseline justify-between gap-3">
@@ -109,7 +113,7 @@ function Points({ p, ranked }: { p: Person; ranked: number }) {
           )}
         </div>
       </div>
-      <ul className="mt-2 grid grid-cols-2 gap-x-2 sm:grid-cols-4">
+      <ul className="mt-2 grid grid-cols-2 gap-x-2 sm:grid-cols-5">
         {parts.map((x) => (
           <li key={x.key}>
             <button
