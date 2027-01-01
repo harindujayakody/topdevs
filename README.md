@@ -29,7 +29,7 @@ Open http://localhost:8787. Run npm test for TypeScript checks. Use a separate G
 
 Next.js exports static assets to Firebase Hosting and Cloudflare Workers Assets. The Worker serves public data from D1 and runs Better Auth with Drizzle. GitHub sign-in continues on the Worker origin for first-party cookies. Enrollment uses the numeric GitHub identity from the authenticated session. The board never returns email addresses or session records.
 
-The production Worker is named topdevs. Use its exact HTTPS origin for BETTER_AUTH_URL and append /api/auth/callback/github for the OAuth callback. Set BETTER_AUTH_SECRET to a unique random secret of at least 32 bytes. Store GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and a dedicated public-only GITHUB_TOKEN as Worker secrets. The token is for GitHub GraphQL refreshes. Sign-in stays disabled until configuration is complete. A scheduled Worker attempts one eligible profile every ten minutes, prioritizing the least recently attempted. A complete rotation at launch size takes about four days. The displayed date is the latest profile update.
+The production Worker is named topdevs. Use its exact HTTPS origin for BETTER_AUTH_URL and append /api/auth/callback/github for the OAuth callback. Set BETTER_AUTH_SECRET to a unique random secret of at least 32 bytes. Store GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and a dedicated public-only GITHUB_TOKEN as Worker secrets. The token is for GitHub GraphQL refreshes. Sign-in stays disabled until configuration is complete. A scheduled Worker attempts one profile with a known numeric GitHub ID every ten minutes, prioritizing the least recently attempted. A complete rotation at launch size takes about four days. The displayed date is the latest profile update.
 
 For a release set NEXT_PUBLIC_WORKER_URL to the production Worker origin without a trailing slash at build time. Verify the target project and database before deploying. Forks need their own D1 binding, Firebase site and CORS origin.
 
@@ -38,4 +38,4 @@ For a release set NEXT_PUBLIC_WORKER_URL to the production Worker origin without
     npx wrangler deploy
     firebase deploy --only hosting --project topdevs-lk-67251
 
-The production board, mobile layout and theme persistence were checked in Chromium. The OAuth callback and idempotent registration were exercised with simulated GitHub data. Test with a real account after configuring production secrets.
+The production board, mobile layout and theme persistence were checked in Chromium. The OAuth callback and idempotent registration were exercised with simulated GitHub data. Live GitHub sign-in, sign-out and repeat enrollment were verified with an imported account.
