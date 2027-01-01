@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./schema";
 import query from "./query";
 import { claim, github, type Env } from "./github";
-import { board, everyone, person, records } from "./lists";
+import { board, dormant, everyone, person, records } from "./lists";
 import { countWeek, weeks } from "./weeks";
 import { streaks } from "../app/points";
 import ignored from "../data/ignored_repos.json";
@@ -48,6 +48,7 @@ function open(body: string, edge: number, fresh: number, status = 200) {
     status,
     headers: {
       "Content-Type": "application/json",
+      "X-Content-Type-Options": "nosniff",
       "Access-Control-Allow-Origin": SITE,
       "Cache-Control": fresh
         ? `public, max-age=${fresh}, stale-while-revalidate=86400`
@@ -196,9 +197,9 @@ export default {
     );
     if (path === "/api/board") return open(await board(e, ready), 900, 60);
     if (path === "/api/board/all")
-      return open(await everyone(e, false), 900, 300);
+      return open(await everyone(e), 900, 300);
     if (path === "/api/board/dormant")
-      return open(await everyone(e, true), 3600, 300);
+      return open(await dormant(e), 3600, 300);
     if (path === "/api/records") return open(await records(e), 1800, 300);
     if (path === "/api/weeks")
       return open(JSON.stringify(await weeks(e)), 300, 60);
@@ -271,9 +272,9 @@ export default {
       await countWeek(e);
       return countWeek(e);
     }
-    // shortcut: 3 a minute, as 5 with lifetime totals exceeded the free plan's 10 ms CPU, raise on a paid plan.
+    // shortcut: 2 a minute, as 3 with lifetime totals and streaks exceeded the free plan's 10 ms CPU, raise on a paid plan.
     const { results } = await e.DB.prepare(
-      "SELECT gid FROM developers WHERE gid IS NOT NULL AND attempted < unixepoch()-86400 ORDER BY attempted,rowid LIMIT 3",
+      "SELECT gid FROM developers WHERE gid IS NOT NULL AND attempted < unixepoch()-86400 ORDER BY attempted,rowid LIMIT 2",
     ).all<{ gid: string }>();
     await Promise.allSettled(results.map((row) => refresh(e, row.gid)));
   },

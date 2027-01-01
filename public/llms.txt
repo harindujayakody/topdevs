@@ -1,0 +1,31 @@
+# TopDevs
+
+> A live ranking of Sri Lankan top developers on GitHub, by public commits, pull requests and issues.
+
+- Everyone started from zero on 31 December 2026. Each week's race adds to the ranking.
+- Points: 3 per commit (first 200 each week), 5 per pull request (first 50 each week) and 2 per issue.
+- Weeks run Monday 12:00 AM to Sunday 11:59 PM, Sri Lanka time.
+- People with no public activity in 90 days are listed as dormant, without points or a rank.
+- Most people were added from public GitHub data. A listing does not mean someone signed up or has a verified location.
+- Points measure public GitHub activity, not skill.
+
+## Pages
+
+- [Ranking](https://topdevs.web.app/): total points since 31 December 2026
+- [This week](https://topdevs.web.app/#week): the running weekly race
+- [Streaks](https://topdevs.web.app/#streaks): most days in a row with a contribution
+- [Past winners](https://topdevs.web.app/#winners): the top 10 of each finished week, for the last four weeks
+- [All-time](https://topdevs.web.app/#all-time): the top 100 by lifetime commits, pull requests, issues, stars and followers
+
+## Data
+
+JSON, no key needed. Please cache it: the lists change every 5 to 30 minutes.
+
+- [Top 100](https://topdevs.infiax.workers.dev/api/board): names, handles, languages, points and places
+- [Weekly race and past winners](https://topdevs.infiax.workers.dev/api/weeks)
+- [All-time and streak lists](https://topdevs.infiax.workers.dev/api/records)
+
+## About
+
+- [Source code and method](https://github.com/harindujayakody/topdevs)
+- [Opt out or correct a listing](https://github.com/harindujayakody/topdevs/issues/new)

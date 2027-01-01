@@ -1,5 +1,5 @@
+# Search engines and AI assistants are welcome. A plain-text summary is at /llms.txt
 User-agent: *
-Disallow: /api/
 Allow: /
 
 Sitemap: https://topdevs.web.app/sitemap.xml

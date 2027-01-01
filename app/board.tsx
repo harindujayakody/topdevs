@@ -40,8 +40,9 @@ export function Board({
 }) {
   const [key, sort] = useState(columns[0].key);
   const [reverse, flip] = useState(false);
-  const [limit, extend] = useState(100);
-  useEffect(() => extend(100), [filter, key, reverse]);
+  const page = byRank ? 100 : 50;
+  const [limit, extend] = useState(page);
+  useEffect(() => extend(page), [filter, key, reverse, page]);
   let sorted = [...rows].sort(
     (a, b) => (read(b, key) ?? -1) - (read(a, key) ?? -1),
   );
@@ -131,7 +132,7 @@ export function Board({
                           : "descending"
                     }
                     className={cn(
-                      "w-28 pr-4 text-right font-semibold lg:w-26",
+                      "w-24 pr-4 text-right font-semibold md:w-28 lg:w-26",
                       key !== c.key && "hidden lg:table-cell",
                     )}
                   >
@@ -231,7 +232,7 @@ export function Board({
                           ) : (
                             number(n)
                           )}
-                          {i === 0 && !!p.gained && (
+                          {i === 0 && !!p.gained && !!p.was && (
                             <span className="block text-xs font-bold text-up">
                               +{number(p.gained)}
                             </span>

@@ -1,10 +1,9 @@
-// The one place for the scoring rule: the Worker ranks with it and the site explains it.
+// The one place for the scoring rule: the Worker scores each week with it and the site explains it.
+// `max` is the most that counts per person in a week.
 export const RULES = [
-  { key: "commits", label: "Commits", each: 3, max: 2000 },
-  { key: "prs", label: "Pull requests", each: 5, max: 500 },
-  { key: "issues", label: "Issues", each: 2, max: 500 },
-  { key: "stars", label: "Stars", each: 4, max: 1000 },
-  { key: "followers", label: "Followers", each: 1, max: 1000 },
+  { key: "commits", label: "Commits", each: 3, max: 200 },
+  { key: "prs", label: "Pull requests", each: 5, max: 50 },
+  { key: "issues", label: "Issues", each: 2, max: null },
 ] as const;
 
 // Runs of days with a contribution, oldest day first.

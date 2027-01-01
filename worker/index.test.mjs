@@ -7,7 +7,7 @@ const SITE = "https://topdevs.web.app";
 const SELF = "https://worker.test";
 fs.mkdirSync(".wrangler", { recursive: true });
 buildSync({
-  entryPoints: { "worker.test": "worker/index.ts", "weeks.test": "worker/weeks.ts", "points.test": "app/points.ts" },
+  entryPoints: { "worker.test": "worker/index.ts", "weeks.test": "worker/weeks.ts", "points.test": "app/points.ts", "lists.test": "worker/lists.ts" },
   outdir: ".wrangler",
   outExtension: { ".js": ".mjs" },
   bundle: true,
@@ -20,6 +20,7 @@ buildSync({
 const { default: worker } = await import("../.wrangler/worker.test.mjs");
 const { countWeek, weeks, weekStart } = await import("../.wrangler/weeks.test.mjs");
 const { streaks, weekFrom } = await import("../.wrangler/points.test.mjs");
+const lists = await import("../.wrangler/lists.test.mjs");
 const proxy = await getPlatformProxy({ persist: false });
 const { DB } = proxy.env;
 let allowed = true;
@@ -241,9 +242,9 @@ try {
 
   // Two finished years at 10 commits each, counted once.
   board = await (await call("/api/board")).json();
-  // 1 commit, 1 pull request, 1 issue and 1 follower.
-  assert.equal(board.people[0].points, 3 + 5 + 2 + 1);
-  assert.deepEqual([board.ranked, board.pending], [1, 1]);
+  // The past year earns nothing: only the weekly races do.
+  assert.deepEqual([board.people[0].points, board.people[0].rank], [0, 0]);
+  assert.deepEqual([board.ranked, board.total, board.pending], [0, 2, 1]);
   const records = (await (await call("/api/records")).json()).people;
   assert.deepEqual(
     records.map((p) => [p.login, p.dormant, p.commits, p.prs, p.best, p.current]),
@@ -302,34 +303,22 @@ try {
       people: w.people.map((p) => [p.login, p.points]),
     }));
   assert.deepEqual(short(result), winners);
-  // Limits apply, and a move is the place now against the place without this week's work.
-  const stats = (login, commits, stars) =>
-    DB.prepare(
-      "UPDATE developers SET profile=json_set(profile,'$.commits_this_year',?,'$.total_stars',?) WHERE login=?",
-    ).bind(commits, stars, login).run();
-  await stats("renamed", 90000, 0);
-  await stats("moved-again", 500, 0);
-  await stats("joiner", 400, 90);
+  // Races add up with each week's limits, and a move compares with the place before this week.
   await DB.prepare(
-    "INSERT INTO weekly(week,gid,commits,prs,issues,points) VALUES(?,'3',100,1,0,305)",
-  ).bind(weekStart(Date.now())).run();
-  await DB.prepare("INSERT INTO weekly(week,gid,commits,prs,issues,points) VALUES(?,'3',50,0,0,150)").bind(weekStart(Date.now(), 1)).run();
-  board = await (await call("/api/board")).json();
+    "INSERT INTO weekly(week,gid,commits,prs,issues,points) VALUES('2026-12-21','3',999,0,0,9999),('2026-12-28','3',50,0,0,150),('2027-01-11','3',100,1,0,305)",
+  ).run();
+  board = JSON.parse(await lists.board(env, true, turn));
   assert.deepEqual(
     board.people
       .filter((p) => p.rank)
-      .map((p) => [p.login, p.points, p.rank, p.was, p.gained, p.week]),
+      .map((p) => [p.login, p.points, p.rank, p.was, p.gained, p.week, p.race]),
     [
-      ["renamed", 6008, 1, 1, 0, [0, 0, 0]],
-      ["joiner", 1568, 2, 3, 305, [100, 1, 0]],
-      ["moved-again", 1508, 3, 2, 0, [0, 0, 0]],
+      ["renamed", 600, 1, 1, 0, [0, 0, 0], [0, 600]],
+      ["joiner", 455, 2, 3, 305, [100, 1, 0], [305, 0]],
+      ["moved-again", 282, 3, 2, 0, [0, 0, 0], [0, 282]],
     ],
   );
-  assert.deepEqual(board.people.find((p) => p.login === "joiner").race, [305, 150]);
-  assert.deepEqual(
-    await listed("/api/board/all"),
-    board.people.map((p) => p.login),
-  );
+  assert.deepEqual([board.people[0].commits, board.people[0].counted], [5000, [200, 0, 0]]);
   await DB.prepare("DELETE FROM weekly WHERE gid='3'").run();
 
   // Streaks: broken, still running today, and not yet counted today.

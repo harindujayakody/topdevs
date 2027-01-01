@@ -8,11 +8,6 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "cn";
-import {
-  Avatar as Frame,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
   number,
@@ -24,22 +19,36 @@ import {
 import { COLORS } from "./languages";
 import { SRI_LANKA, weekFrom } from "./points";
 
-export function Avatar({ p, className }: { p: Entry; className?: string }) {
+export function Avatar({
+  p,
+  className,
+  size = 80,
+}: {
+  p: Entry;
+  className?: string;
+  size?: number;
+}) {
   return (
-    <Frame className={cn("size-10", className)}>
-      <AvatarImage
+    <span
+      className={cn(
+        "relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-foreground",
+        className,
+      )}
+    >
+      {p.login[0].toUpperCase()}
+      <img
         alt=""
         loading="lazy"
+        decoding="async"
+        className="absolute inset-0 size-full object-cover"
+        onError={(e) => e.currentTarget.remove()}
         src={
           p.id
-            ? `https://avatars.githubusercontent.com/u/${p.id}?s=160&v=4`
-            : `https://github.com/${p.login}.png?size=160`
+            ? `https://avatars.githubusercontent.com/u/${p.id}?s=${size}&v=4`
+            : `https://github.com/${p.login}.png?size=${size}`
         }
       />
-      <AvatarFallback className="text-foreground">
-        {p.login[0].toUpperCase()}
-      </AvatarFallback>
-    </Frame>
+    </span>
   );
 }
 // Places gained or lost. On metal it sits on an ink chip so the colours stay readable.
@@ -164,29 +173,45 @@ export function Graph({
   const skip = ok
     ? new Date(activity.calendar.weeks[0]?.firstDay ?? 0).getUTCDay()
     : 0;
+  // One shape per shade, as a square per day would be 371 elements for each graph.
+  const shades = ["", "", "", "", ""];
+  days.forEach((n, i) => {
+    const at = i + skip;
+    shades[n ? 1 + cut.filter((c) => n > c).length : 0] +=
+      `M${Math.floor(at / 7) * 10 + 1} ${(at % 7) * 10 + 1}h6v6h-6z`;
+  });
+  const width = Math.ceil((days.length + skip) / 7) * 10 - 2;
+  function find(e: React.PointerEvent<SVGSVGElement>) {
+    const box = e.currentTarget.getBoundingClientRect();
+    const week = Math.floor(
+      ((e.clientX - box.left) / box.width) * (width / 10),
+    );
+    const weekday = Math.floor(((e.clientY - box.top) / box.height) * 6.8);
+    onDay?.(calendar[week * 7 + weekday - skip] || null);
+  }
   return (
     <svg
-      viewBox={`0 0 ${Math.ceil((days.length + skip) / 7) * 10 - 2} 68`}
+      viewBox={`0 0 ${width} 68`}
       className={cn("block w-full", !activity && "animate-pulse", className)}
       role="img"
-      onPointerLeave={() => onDay?.(null)}
+      onPointerMove={onDay && find}
+      onPointerDown={onDay && find}
+      onPointerLeave={onDay && (() => onDay(null))}
       aria-label={
         ok
           ? `${number(activity.calendar.totalContributions)} contributions in the past year`
           : "Contribution graph not loaded"
       }
     >
-      {days.map((n, i) => (
-        <rect
+      {shades.map((d, i) => (
+        <path
           key={i}
-          x={Math.floor((i + skip) / 7) * 10}
-          y={((i + skip) % 7) * 10}
-          width="8"
-          height="8"
-          rx="1.5"
-          onPointerEnter={onDay && ok ? () => onDay(calendar[i]) : undefined}
-          className={onDay && "hover:stroke-foreground"}
-          fill={`var(--heat-${n ? 1 + cut.filter((c) => n > c).length : 0})`}
+          d={d}
+          fill={`var(--heat-${i})`}
+          stroke={`var(--heat-${i})`}
+          strokeWidth="2"
+          strokeLinejoin="round"
+          className="in-[.metal]:[paint-order:stroke]"
         />
       ))}
     </svg>
