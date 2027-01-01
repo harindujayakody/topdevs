@@ -1,9 +1,9 @@
 # TopDevs
 
-> A live ranking of Sri Lankan top developers on GitHub, by public commits, pull requests, issues and code reviews.
+> A live ranking of Sri Lankan top developers on GitHub, by public commits, pull requests, issues, code reviews and daily streaks.
 
 - Everyone started from zero on 31 December 2026. Each week's race adds to the ranking.
-- Points: 3 per commit (first 200 each week), 5 per pull request (first 50 each week), 2 per issue and 3 per code review (first 50 each week).
+- Points: 3 per commit (first 200 each week), 5 per pull request (first 50 each week), 2 per issue and 3 per code review (first 50 each week). From 4 January 2027, each day in a row with a contribution also earns 5 more than the day before (5, 10, up to 35 on day seven), starting again from 5 after a missed day and every Monday.
 - Weeks run Monday 12:00 AM to Sunday 11:59 PM, Sri Lanka time.
 - People with no public activity in 90 days are listed as dormant, without points or a rank.
 - Most people were added from public GitHub data. A listing does not mean someone signed up or has a verified location.

@@ -59,8 +59,9 @@ Everyone started from zero on 31 December 2026. Each week's points add to the ov
 | Pull request | 5 | 50 |
 | Issue | 2 | No limit |
 | Code review | 3 | 50 |
+| Day in a row with a contribution, from 4 January 2027 | 5, 10, 15 and so on up to 35 on day seven | 140 points |
 
-The limits stop sheer volume from winning. Stars and followers earn no points but have their own all-time lists. Stars come from a person's top 100 public non-fork repositories. Points measure public activity, not skill. The rule lives in `app/points.ts`, which the Worker and the site share.
+A missed day starts the streak again from 5, and so does every Monday. The limits stop sheer volume from winning. Stars and followers earn no points but have their own all-time lists. Stars come from a person's top 100 public non-fork repositories. Points measure public activity, not skill. The rule lives in `app/points.ts`, which the Worker and the site share.
 
 The [ranking factors page](https://topdevs.web.app/ranking-factors) shows how the overall ranking differs from the weekly race. Arrows compare someone's place now with their place when the week began. A streak is a run of days with at least one contribution, counted over the past 365 days.
 

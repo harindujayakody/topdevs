@@ -578,9 +578,9 @@ export default function Home() {
           <div className="max-w-prose space-y-3">
             <p>
               TopDevs ranks Sri Lankan developers by their public commits, pull
-              requests, issues and code reviews on GitHub. Everyone started from
-              zero on 31 December 2026, and each week’s race adds to the
-              ranking. See the{" "}
+              requests, issues, code reviews and daily streaks on GitHub.
+              Everyone started from zero on 31 December 2026, and each week’s
+              race adds to the ranking. See the{" "}
               <a
                 className="text-foreground underline underline-offset-4"
                 href="/ranking-factors"

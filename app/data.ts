@@ -9,13 +9,15 @@ export type Entry = {
   name?: string | null;
   languages?: string[];
   dormant?: boolean;
+  // Points from days in a row, in the ranking and the races.
+  streak?: number;
   rank?: number;
   was?: number | null;
-  // Commits, pull requests, issues and code reviews since Monday, and the points they earned.
-  week?: [number, number, number, number];
+  // Commits, pull requests, issues, code reviews and streak points since Monday, and the points they earned.
+  week?: [number, number, number, number, number];
   gained?: number;
-  // The same four over every race so far, as far as the weekly limits let them count.
-  counted?: [number, number, number, number];
+  // The same five over every race so far, as far as the weekly limits let them count.
+  counted?: [number, number, number, number, number];
   // Weekly race points, this week and last.
   race?: [number, number];
 };

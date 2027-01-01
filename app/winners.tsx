@@ -73,7 +73,15 @@ export function PastWinners({
                     {p.name || p.login}
                   </button>
                   <span className="hidden text-sm sm:block">
-                    <Gains week={[p.commits, p.prs, p.issues, p.reviews]} />
+                    <Gains
+                      week={[
+                        p.commits,
+                        p.prs,
+                        p.issues,
+                        p.reviews,
+                        p.streak || 0,
+                      ]}
+                    />
                   </span>
                 </span>
                 <span
@@ -197,8 +205,8 @@ export function WinnersDialog({
           Last week’s winners
         </DialogTitle>
         <DialogDescription className="relative mt-3 max-w-md text-center text-base">
-          They earned the most points from commits, pull requests, issues and
-          code reviews. This week’s race is already open.
+          They earned the most points from commits, pull requests, issues, code
+          reviews and daily streaks. This week’s race is already open.
         </DialogDescription>
         <Button
           size="lg"

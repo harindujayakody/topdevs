@@ -9,7 +9,7 @@ import Theme from "../theme";
 const title =
   "Ranking Factors: How Sri Lankan Top Developers Are Scored | TopDevs";
 const description =
-  "How TopDevs scores Sri Lankan top developers: points for commits, pull requests, issues and code reviews, and how the ranking differs from the weekly race.";
+  "How TopDevs scores Sri Lankan top developers: points for commits, pull requests, issues, code reviews and daily streaks, and how the ranking differs from the weekly race.";
 const images = ["/opengraph-image.png"];
 export const metadata: Metadata = {
   title,
@@ -32,6 +32,8 @@ const counted: Record<(typeof RULES)[number]["key"], string> = {
   prs: "Pull requests you open in public repositories, merged or not.",
   issues: "Issues you open in public repositories.",
   reviews: "Reviews you submit on pull requests in public repositories.",
+  streak:
+    "Days in a row with a contribution on your public GitHub calendar. The first day earns 5, the next 10, up to 35 on day seven, so a full week is worth 140. Miss a day and you start again from 5, as everyone does each Monday. Counts from Monday 4 January 2027.",
 };
 const differences = [
   [
@@ -55,9 +57,9 @@ const differences = [
 ];
 // An invented person's first three weeks, in the order of RULES.
 const example = [
-  [90, 8, 5, 10],
-  [40, 4, 0, 6],
-  [240, 12, 4, 6],
+  [90, 8, 5, 10, 75],
+  [40, 4, 0, 6, 30],
+  [240, 12, 4, 6, 140],
 ];
 const scores = example.map((week) =>
   RULES.reduce(
@@ -176,8 +178,9 @@ export default function RankingFactors() {
           <h2>The same three weeks in both lists</h2>
           <p className="mt-3 max-w-prose text-muted-foreground">
             An example developer makes {last[0]} commits, {last[1]} pull
-            requests, {last[2]} issues and {last[3]} reviews in week 3. The
-            first {RULES[0].max} commits count, so the week is worth{" "}
+            requests, {last[2]} issues and {last[3]} reviews in week 3, and is
+            active all seven days. The first {RULES[0].max} commits count, so
+            the week is worth{" "}
             <span className="font-mono whitespace-nowrap text-foreground">
               {RULES.map(
                 (r, i) => Math.min(last[i], r.max ?? Infinity) * r.each,
@@ -228,8 +231,8 @@ export default function RankingFactors() {
           <div className="max-w-prose">
             <h2>What earns nothing</h2>
             <p>
-              Stars, followers, streaks and lifetime totals have their own
-              lists, but they don’t change your rank. Private work is never
+              Stars, followers, past-year streaks and lifetime totals have their
+              own lists, but they don’t change your rank. Private work is never
               read. After 90 days without public activity, a profile moves to
               Dormant and loses its rank until it is active again.
             </p>
@@ -238,10 +241,9 @@ export default function RankingFactors() {
             <h2>Ties and timing</h2>
             <p>
               With equal points, more pull requests wins, then more commits.
-              Everyone is recounted in turn, which takes up to three hours, so
-              new work can take that long to show. A finished week closes after
-              5:30 AM on Monday, Sri Lanka time, because GitHub may date work by
-              UTC.
+              Everyone is recounted in turn, which takes up to two hours, so new
+              work can take that long to show. A finished week closes after 5:30
+              AM on Monday, Sri Lanka time, because GitHub may date work by UTC.
             </p>
           </div>
         </section>
