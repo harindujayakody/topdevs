@@ -14,6 +14,8 @@ export type Entry = {
   // Commits, pull requests and issues since Monday, and the points they added.
   week?: [number, number, number];
   gained?: number;
+  // Weekly race points, this week and last.
+  race?: [number, number];
 };
 export type Person = Entry & {
   points: number | null;
@@ -105,7 +107,7 @@ export function useActivity(login: string) {
 }
 
 const DAY = 86_400_000;
-// Weeks turn over on Monday 05:30 in Sri Lanka, which is Monday 00:00 UTC.
+// Weeks run on global time (UTC): Monday 00:00 to Sunday 23:59.
 export function weekEnd(now: number) {
   const day = Math.floor(now / DAY);
   return (day - ((day + 3) % 7) + 7) * DAY;

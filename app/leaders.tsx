@@ -1,6 +1,6 @@
 "use client";
 import { cn } from "cn";
-import { Avatar, Graph, Move } from "./parts";
+import { Avatar, Graph, Language, Move } from "./parts";
 import { number, read, useActivity, type Column, type Entry } from "./data";
 
 function Leader({
@@ -59,9 +59,9 @@ function Leader({
             >
               {p.name || p.login}
             </button>
-            <p className="truncate text-sm font-medium text-muted-foreground">
-              @{p.login}
-              {p.languages?.[0] && ", " + p.languages[0]}
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-muted-foreground">
+              <span className="truncate">@{p.login}</span>
+              <Language name={p.languages?.[0]} />
             </p>
           </div>
         </div>

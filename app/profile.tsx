@@ -12,7 +12,15 @@ import {
   type Entry,
   type Person,
 } from "./data";
-import { Avatar, DormantTag, Gains, Graph, Move } from "./parts";
+import {
+  Avatar,
+  DormantTag,
+  Gains,
+  Graph,
+  Language,
+  Move,
+  Progress,
+} from "./parts";
 import { RULES, streaks } from "./points";
 
 function Since({ p }: { p: Person }) {
@@ -36,6 +44,7 @@ function Since({ p }: { p: Person }) {
           </span>
         )}
         <Gains week={p.week} />
+        <Progress race={p.race} />
       </div>
     </section>
   );
@@ -145,6 +154,14 @@ export function Profile({
             <span className="truncate">@{who.login}</span>
             {dormant && <DormantTag />}
           </p>
+          {!!who.languages?.length && (
+            <p className="mt-2 flex flex-wrap gap-1.5">
+              <span className="sr-only">Most used languages: </span>
+              {who.languages.map((l) => (
+                <Language key={l} name={l} />
+              ))}
+            </p>
+          )}
         </div>
         {!!p?.rank && (
           <p className="font-mono leading-none font-extrabold tracking-tighter">

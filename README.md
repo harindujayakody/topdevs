@@ -29,8 +29,9 @@
 - The overall ranking for the past year, with arrows for places gained or lost since Monday.
 - This week's race, with a countdown to the finish.
 - The top 10 from each of the last four weeks.
+- Each person's most used language, counted by repositories, and their progress against last week.
 - The best and current streaks.
-- The all-time top 50 by commits, pull requests, issues, stars or followers.
+- The all-time top 100 by commits, pull requests, issues, stars or followers.
 - A separate Dormant list for people with no activity in the last 90 days.
 
 The site opens in dark mode and remembers if you switch to light.
@@ -49,7 +50,7 @@ The limits stop sheer volume from winning. Stars come from a person's top 100 pu
 
 Arrows compare someone's place now with their place without this week's commits, pull requests and issues. A streak is a run of days with at least one contribution, counted over the past 365 days.
 
-A week runs from Monday 05:30 to Monday 05:30 in Sri Lanka (Monday 00:00 UTC). Each finished week's top 10 is saved once, by numeric GitHub ID, and isn't recounted. The first race opened partway through its week, on 31 December 2026. The all-time list uses raw totals with no score.
+A week runs from Monday 00:00 to Sunday 23:59, global time (UTC). Each finished week's top 10 is saved once, by numeric GitHub ID, and isn't recounted. The first race opened partway through its week, on 31 December 2026, and nothing earlier is kept. The all-time list uses raw totals with no score.
 
 ## Join, correct or remove a profile
 
@@ -100,7 +101,7 @@ The Worker reads rankings from D1 and refreshes them with two jobs, both running
 | `/api/board` | The top 100 and the totals | 15 minutes |
 | `/api/board/all` | Everyone active or pending, loaded for search, filters and "Show more" | 15 minutes |
 | `/api/board/dormant` | Dormant people | 1 hour |
-| `/api/records` | The top 50 for each all-time total and streak | 30 minutes |
+| `/api/records` | The top 100 for each all-time total and streak | 30 minutes |
 | `/api/weeks` | The live week and up to four finished weeks | 5 minutes |
 | `/api/person/<login>` | One person's contributions and lifetime totals | 6 hours |
 
