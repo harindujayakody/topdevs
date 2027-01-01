@@ -49,6 +49,7 @@
 - Each person's most used language, counted by repositories, and their progress against last week.
 - The best and current streaks.
 - The all-time top 100 by commits, pull requests, issues, stars or followers.
+- The 100 most starred projects with their owners, and the top five in each profile.
 - A separate Dormant list for people with no activity in the last 90 days.
 
 The site opens in dark mode and remembers if you switch to light.
