@@ -254,8 +254,21 @@ try {
 
   // Joining adopts an unclaimed row, returns to the site it began on and never stores tokens.
   await DB.prepare("INSERT INTO developers(login) VALUES('joiner')").run();
+  work = { 3: [2, 1, 0] };
   assert.equal(await signIn(SITE), SITE + "/?joined=1&as=joiner");
+  // Their points count at once, and a failed count does not stop them joining.
+  const scored = () => DB.prepare("SELECT gid,points FROM weekly").all();
+  assert.deepEqual((await scored()).results, [{ gid: "3", points: 11 }]);
+  broken = true;
+  const shown = console.error;
+  console.error = () => {};
   assert.equal(await signIn(SELF), SELF + "/?joined=1&as=joiner");
+  console.error = shown;
+  broken = false;
+  assert.deepEqual((await scored()).results, [{ gid: "3", points: 11 }]);
+  await DB.prepare("DELETE FROM weekly").run();
+  work = {};
+  asked = [];
   assert.equal(purges, 2);
 
   // Weeks turn over at midnight on Monday in Sri Lanka.

@@ -68,6 +68,21 @@ async function fetchCounts(e: Env, week: string, rows: Row[]) {
   return { counts, missing };
 }
 
+const save = (e: Env, week: string, counts: Count[]) =>
+  e.DB.prepare(
+    `INSERT INTO weekly(week,gid,commits,prs,issues,reviews,points)
+SELECT ?1,gid,commits,prs,issues,reviews,points FROM (SELECT value->>'gid' gid,value->>'commits' commits,value->>'prs' prs,value->>'issues' issues,value->>'reviews' reviews,${POINTS} points FROM json_each(?2)) WHERE points>0
+ON CONFLICT(week,gid) DO UPDATE SET commits=excluded.commits,prs=excluded.prs,issues=excluded.issues,reviews=excluded.reviews,points=excluded.points
+WHERE commits<>excluded.commits OR prs<>excluded.prs OR issues<>excluded.issues OR reviews<>excluded.reviews`,
+  ).bind(week, JSON.stringify(counts));
+
+// One person's running week, for when they sign in.
+export async function countOne(e: Env, login: string, gid: string) {
+  const week = weekStart(Date.now());
+  const { counts } = await fetchCounts(e, week, [{ row: 0, login, gid }]);
+  await save(e, week, counts).run();
+}
+
 export async function countWeek(e: Env, now = Date.now()) {
   // GitHub counts whole days and dates some work by UTC, so its Sunday ends at 05:30 here.
   // Closing the week after that means nothing falls between two weeks.
@@ -120,12 +135,7 @@ export async function countWeek(e: Env, now = Date.now()) {
         counts.push(...(await fetchCounts(e, week, found)).counts);
     }
     await e.DB.batch([
-      e.DB.prepare(
-        `INSERT INTO weekly(week,gid,commits,prs,issues,reviews,points)
-SELECT ?1,gid,commits,prs,issues,reviews,points FROM (SELECT value->>'gid' gid,value->>'commits' commits,value->>'prs' prs,value->>'issues' issues,value->>'reviews' reviews,${POINTS} points FROM json_each(?2)) WHERE points>0
-ON CONFLICT(week,gid) DO UPDATE SET commits=excluded.commits,prs=excluded.prs,issues=excluded.issues,reviews=excluded.reviews,points=excluded.points
-WHERE commits<>excluded.commits OR prs<>excluded.prs OR issues<>excluded.issues OR reviews<>excluded.reviews`,
-      ).bind(week, JSON.stringify(counts)),
+      save(e, week, counts),
       move(next, 0),
     ]);
   } catch (error) {
