@@ -1,0 +1,11 @@
+:root {
+  --brand-ink: #0D131F;
+  --brand-white: #F7F9FA;
+  --brand-mint: #17EBC2;
+  --brand-mint-deep: #00B994;
+  --brand-mint-on-light: #00765F;
+  --brand-slate: #435062;
+  --brand-canvas: #F4F6F7;
+  --brand-font: Geist, system-ui, sans-serif;
+}
+@font-face { font-family: Geist; src: url("/fonts/Geist-Variable.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }

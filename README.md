@@ -1,41 +1,121 @@
-# TopDevs
+<p align="center">
+  <a href="https://topdevs.web.app">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="brand/logos/svg/horizontal-dark.svg">
+      <img src="brand/logos/svg/horizontal-light.svg" alt="TopDevs, Sri Lanka’s developer rankings" width="420">
+    </picture>
+  </a>
+</p>
 
-[Open the Sri Lankan developer leaderboard](https://topdevs.web.app)
+<h1 align="center">TopDevs: Sri Lankan developers ranked by GitHub activity</h1>
 
-TopDevs ranks public GitHub activity. Search by name or handle, filter by language, and open a profile to see its activity breakdown. The default theme is black. The theme switch remembers your choice and respects reduced motion.
+<p align="center">
+  <a href="https://topdevs.web.app"><img src="https://img.shields.io/website?url=https%3A%2F%2Ftopdevs.web.app&label=topdevs.web.app" alt="Website status"></a>
+  <a href="https://github.com/harindujayakody/topdevs/stargazers"><img src="https://img.shields.io/github/stars/harindujayakody/topdevs" alt="GitHub stars"></a>
+  <a href="https://github.com/harindujayakody/topdevs/issues"><img src="https://img.shields.io/github/issues/harindujayakody/topdevs" alt="Open issues"></a>
+  <a href="https://github.com/harindujayakody/topdevs/commits/main"><img src="https://img.shields.io/github/last-commit/harindujayakody/topdevs" alt="Last commit"></a>
+</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs" alt="Next.js 16">
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5">
+  <img src="https://img.shields.io/badge/Tailwind_CSS-4-0B7285?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
+  <img src="https://img.shields.io/badge/Cloudflare-Workers_%2B_D1-F38020?logo=cloudflare&logoColor=white" alt="Cloudflare Workers and D1">
+</p>
 
-## Credits and data
+[TopDevs](https://topdevs.web.app) is a public leaderboard of about 5,000 Sri Lankan developers, built from their public GitHub activity. Find someone by name, handle or language, then open their profile for a year of contributions and their totals.
 
-Inspired by [DevRank LK](https://github.com/ktauchathuranga/devrank-lk) by Ashen Chathuranga (@ktauchathuranga). The original roster, ranking method, GraphQL query and exclusions derive from commit 44cb5b9. See [the upstream MIT license](LICENSE.upstream).
+## What the leaderboard shows
 
-The launch database includes 43 original entries, the individual requests [#70](https://github.com/ktauchathuranga/devrank-lk/pull/70), [#76](https://github.com/ktauchathuranga/devrank-lk/pull/76) and [#81](https://github.com/ktauchathuranga/devrank-lk/pull/81), and 482 additional public profiles from [@missarii’s directory contribution](https://github.com/ktauchathuranga/devrank-lk/pull/87). We counted overlapping handles once. Nine unavailable directory accounts were excluded and two original accounts remain unranked.
+- The overall ranking for the past year, with arrows for places gained or lost since Monday.
+- This week's race, with a countdown to the finish.
+- The top 10 from each of the last four weeks.
+- The all-time top 50 by commits, pull requests, issues, stars or followers.
+- A separate Dormant list for people with no activity in the last 90 days.
 
-Directory listings do not indicate signup, endorsement or verified residence. For removal or correction, [open an issue](https://github.com/harindujayakody/topdevs/issues/new) with your public handle. Never post credentials or private information.
+The site opens in dark mode and remembers if you switch to light.
 
-The raw score is 3 × commits + 5 × pull requests + 2 × issues + 4 × stars + followers. Activity covers the past year. Stars come from the top 100 public non-fork repositories. The leader receives 1,000 and displayed scores are rounded. Sort order uses raw points. This measures activity rather than skill.
+## How Sri Lankan developers are ranked
 
-## Local development
+| Activity | Overall score (past year) | Weekly points |
+|---|---|---|
+| Commit | 3 | 3, for up to 200 commits |
+| Pull request | 5 | 5, for up to 50 pull requests |
+| Issue | 2 | 2 |
+| Star | 4 | Not counted |
+| Follower | 1 | Not counted |
 
-Use Node 24 and npm. Leave NEXT_PUBLIC_WORKER_URL unset to serve the board from your local Worker.
+Overall scores are scaled so the leader has 1,000. Stars come from a person's top 100 public non-fork repositories. The score measures public activity, not skill.
+
+A week runs from Monday 05:30 to Monday 05:30 in Sri Lanka (Monday 00:00 UTC). Each finished week's top 10 is saved once, by numeric GitHub ID, and isn't recounted. The all-time list uses raw totals with no score.
+
+## Join, correct or remove a profile
+
+To join, choose "Join with GitHub" on [the site](https://topdevs.web.app). To correct or remove a listing, [open an issue](https://github.com/harindujayakody/topdevs/issues/new) with the public handle. Issues are public, so leave out passwords and private details.
+
+Most profiles came from public lists. A listing doesn't mean the person signed up, endorses TopDevs or has a verified location.
+
+## Tech stack
+
+| Part | Tools |
+|---|---|
+| Site | Next.js 16 (static export), React 19, TypeScript, Tailwind CSS 4 |
+| Interface | shadcn/ui, Radix UI, Lucide icons, Inter, Poppins, JetBrains Mono |
+| API and scheduled jobs | Cloudflare Workers |
+| Database | Cloudflare D1, Drizzle ORM |
+| Sign-in | Better Auth with GitHub OAuth |
+| Data | GitHub GraphQL and REST APIs |
+| Hosting | Firebase Hosting for the site, Cloudflare for the Worker |
+
+## Run it locally
+
+You need Node 24 and npm.
 
     npm ci
     npm run build
     npm run migrate
     npm run dev
 
-Open http://localhost:8787. Run npm test for TypeScript checks and Worker tests against a temporary local D1. Use a separate GitHub OAuth app for local testing. Set the callback to http://localhost:8787/api/auth/callback/github. Local secrets belong in .dev.vars and must never be committed.
+Open http://localhost:8787. Leave `NEXT_PUBLIC_WORKER_URL` unset so the page uses your local Worker. `npm test` runs the type check, then the Worker tests against a temporary local D1.
 
-## Hosting and sign-in
+To test sign-in, create a separate GitHub OAuth app with the callback `http://localhost:8787/api/auth/callback/github`. Put these in `.dev.vars`, which Git ignores:
 
-Next.js exports static assets to Firebase Hosting and Cloudflare Workers Assets. The Worker serves public data from D1 and runs Better Auth with Drizzle. The join form posts to the Worker, which sends visitors to GitHub, enrolls them, ends the session and returns them to the site. The board is cached at the edge for five minutes and purged after someone joins. Enrollment uses the numeric GitHub identity from the authenticated session. The board never returns email addresses or session records.
+| Secret | Value |
+|---|---|
+| `BETTER_AUTH_URL` | The Worker's origin |
+| `BETTER_AUTH_SECRET` | A random value of at least 32 bytes |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | From your OAuth app |
+| `GITHUB_TOKEN` | A token with public access only, used to fetch stats |
 
-The production Worker is https://topdevs.infiax.workers.dev. Use that origin for BETTER_AUTH_URL and https://topdevs.infiax.workers.dev/api/auth/callback/github for the OAuth callback. Set BETTER_AUTH_SECRET to a unique random secret of at least 32 bytes. Store GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and a dedicated public-only GITHUB_TOKEN as Worker secrets. The token is for GitHub GraphQL refreshes. Sign-in stays disabled until configuration is complete. A scheduled Worker attempts up to five profiles with known numeric GitHub IDs every minute, prioritizing the least recently attempted. A complete rotation of roughly 5,000 profiles takes about 17 hours when requests succeed, and each profile refreshes at most once a day. Profiles with no contributions in the last 90 days are marked dormant, left out of the ranking and rechecked weekly. The displayed date is the latest profile update.
+Sign-in stays off until all five are set.
 
-For a release set NEXT_PUBLIC_WORKER_URL to the production Worker origin without a trailing slash at build time. Verify the target project and database before deploying. Forks need their own D1 binding, Firebase site and CORS origin.
+## How it works
+
+The Worker reads rankings from D1 and refreshes them with two jobs, both running every minute. One fetches up to three profiles, pending people first. The other counts weekly activity in groups of up to 40, starting with finished weeks. Active profiles refresh at most once a day and dormant ones once a week. A full pass over 5,000 profiles takes about 28 hours.
+
+| Public endpoint | Returns | Cached for |
+|---|---|---|
+| `/api/board` | Active people, and people whose stats are pending | 5 minutes |
+| `/api/board/dormant` | Dormant people | 5 minutes |
+| `/api/weeks` | The live week and up to four finished weeks | 5 minutes |
+| `/api/calendar/<login>` | One person's contributions for the past year | 6 hours |
+
+Joining goes through GitHub and back to the site, and the session ends once the person is listed. We store their GitHub ID and email for sign-in, and the public endpoints never return the email.
+
+## Deploy
+
+Production uses `https://topdevs.infiax.workers.dev` for the Worker and for `BETTER_AUTH_URL`. Its OAuth callback is `https://topdevs.infiax.workers.dev/api/auth/callback/github`. Forks need their own D1 binding, Firebase site and allowed origin.
+
+Run the migrations before deploying the Worker, because its queries need the new columns.
 
     NEXT_PUBLIC_WORKER_URL=https://topdevs.infiax.workers.dev npm run build
     npx wrangler d1 migrations apply topdevs --remote
     npx wrangler deploy
     firebase deploy --only hosting --project topdevs-lk-67251
 
-The production board, mobile layout and theme persistence were checked in Chromium. The OAuth callback and idempotent registration were exercised with simulated GitHub data.
+Logos, icons and brand colours are in [`brand/`](brand/README.md).
+
+## Credits
+
+TopDevs was inspired by [DevRank LK](https://github.com/ktauchathuranga/devrank-lk) by Ashen Chathuranga. The original roster, ranking method, GraphQL query and exclusions come from its commit 44cb5b9, under [the MIT license](LICENSE.upstream).
+
+The launch data had 43 entries from that roster, the individual requests [#70](https://github.com/ktauchathuranga/devrank-lk/pull/70), [#76](https://github.com/ktauchathuranga/devrank-lk/pull/76) and [#81](https://github.com/ktauchathuranga/devrank-lk/pull/81), and 482 more public profiles from [@missarii's directory contribution](https://github.com/ktauchathuranga/devrank-lk/pull/87). A later import added 4,524 deduplicated profiles.

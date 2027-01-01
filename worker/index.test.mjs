@@ -7,8 +7,9 @@ const SITE = "https://topdevs.web.app";
 const SELF = "https://worker.test";
 fs.mkdirSync(".wrangler", { recursive: true });
 buildSync({
-  entryPoints: ["worker/index.ts"],
-  outfile: ".wrangler/worker.test.mjs",
+  entryPoints: { "worker.test": "worker/index.ts", "weeks.test": "worker/weeks.ts" },
+  outdir: ".wrangler",
+  outExtension: { ".js": ".mjs" },
   bundle: true,
   format: "esm",
   platform: "node",
@@ -17,6 +18,7 @@ buildSync({
   },
 });
 const { default: worker } = await import("../.wrangler/worker.test.mjs");
+const { countWeek, weeks, weekStart } = await import("../.wrangler/weeks.test.mjs");
 const proxy = await getPlatformProxy({ persist: false });
 const { DB } = proxy.env;
 let allowed = true;
@@ -62,7 +64,30 @@ globalThis.fetch = async (input, init) => {
       : Response.json({}, { status: 404 });
   if (url.endsWith("/graphql")) {
     const body = init?.body ?? (await input.text());
-    const { login } = JSON.parse(body).variables;
+    const { query, variables } = JSON.parse(body);
+    const { login, from } = variables;
+    if (query.includes("u0:user")) return weekAnswer(query, from);
+    if (query.includes("contributionCalendar"))
+      return Response.json({
+        data: {
+          user: {
+            contributionsCollection: {
+              contributionCalendar: { totalContributions: 7, weeks: [] },
+            },
+          },
+        },
+      });
+    if (/y\d{4}:/.test(query))
+      return Response.json({
+        data: {
+          user: Object.fromEntries(
+            [...query.matchAll(/(y\d{4}):/g)].map(([, y]) => [
+              y,
+              { totalCommitContributions: 10 },
+            ]),
+          ),
+        },
+      });
     const databaseId = Object.keys(handles).find((k) => handles[k] === login);
     const total = { totalCount: 1 };
     return Response.json({
@@ -70,6 +95,10 @@ globalThis.fetch = async (input, init) => {
         user: databaseId && {
           databaseId: Number(databaseId),
           login,
+          createdAt: new Date().getUTCFullYear() - 2 + "-05-01T00:00:00Z",
+          pullRequests: { totalCount: 30 },
+          issues: { totalCount: 20 },
+          year: { totalCommitContributions: 4 },
           recent: { hasAnyContributions: login !== "moved" },
           followers: total,
           repositories: { ...total, nodes: [] },
@@ -86,6 +115,33 @@ globalThis.fetch = async (input, init) => {
   }
   throw Error("Unexpected request: " + url);
 };
+// Weekly work by numeric ID: commits, pull requests, issues.
+let work = {};
+let asked = [];
+let broken = false;
+function weekAnswer(query, from) {
+  asked.push(from);
+  if (broken)
+    return Response.json({ data: {}, errors: [{ type: "RESOURCE_LIMITS_EXCEEDED" }] });
+  const data = {};
+  const errors = [];
+  for (const [, key, login] of query.matchAll(/(u\d+):user\(login:"([^"]+)"\)/g)) {
+    const id = Object.keys(handles).find((k) => handles[k] === login);
+    if (!id) errors.push({ type: "NOT_FOUND" });
+    const [commits, prs, issues] = work[id] || [0, 0, 0];
+    data[key] = id
+      ? {
+          databaseId: Number(id),
+          contributionsCollection: {
+            totalCommitContributions: commits,
+            totalPullRequestContributions: prs,
+            totalIssueContributions: issues,
+          },
+        }
+      : null;
+  }
+  return Response.json({ data, errors: errors.length ? errors : undefined });
+}
 const rows = async () =>
   Object.fromEntries(
     (await DB.prepare("SELECT gid,login FROM developers").all()).results.map(
@@ -131,7 +187,7 @@ async function signIn(origin) {
 }
 
 try {
-  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens"])
+  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks"])
     for (const sql of fs
       .readFileSync(`migrations/${f}.sql`, "utf8")
       .split(";")
@@ -169,11 +225,86 @@ try {
     ],
   );
 
+  // Dormant people are served separately from the front page.
+  const listed = async (path) =>
+    (await (await call(path)).json()).people.map((p) => p.login);
+  assert.deepEqual(await listed("/api/board"), ["renamed", "gone"]);
+  assert.deepEqual(await listed("/api/board/dormant"), ["moved"]);
+
+  // Two finished years at 10 commits each, counted once.
+  board = await (await call("/api/board")).json();
+  assert.equal(board.people[0].past_commits, 20);
+  assert.equal(board.people[0].total_prs, 30);
+  assert.equal(board.people[0].was, null);
+
   // Joining adopts an unclaimed row, returns to the site it began on and never stores tokens.
   await DB.prepare("INSERT INTO developers(login) VALUES('joiner')").run();
   assert.equal(await signIn(SITE), SITE + "/?joined=1");
   assert.equal(await signIn(SELF), SELF + "/?joined=1");
   assert.equal(purges, 2);
+
+  // Weeks turn over on Monday 05:30 in Sri Lanka, which is Monday 00:00 UTC.
+  const turn = Date.parse("2027-01-11T05:30:00+05:30");
+  assert.equal(weekStart(turn - 1), "2027-01-04");
+  assert.equal(weekStart(turn), "2027-01-11");
+
+  // Close one week: caps apply, and a handle that changed is still counted.
+  await DB.prepare(
+    "UPDATE weeks SET winners='[]' WHERE week<>'live'",
+  ).run();
+  await DB.prepare("UPDATE developers SET profile=json_set(profile,'$.dormant',json('false'))").run();
+  work = { 1: [5000, 0, 0], 2: [10, 200, 1], 3: [0, 0, 0] };
+  handles[2] = "moved-again";
+  assert.deepEqual((await weeks(env, turn)).past.length, 0);
+  await countWeek(env, turn);
+  assert.equal(asked[0], "2027-01-04T00:00:00Z");
+  await countWeek(env, turn);
+  let result = await weeks(env, turn);
+  const winners = [
+    { week: "2027-01-04", people: [["renamed", 600], ["moved-again", 282]] },
+  ];
+  const short = (r) =>
+    r.past.map((w) => ({
+      week: w.week,
+      people: w.people.map((p) => [p.login, p.points]),
+    }));
+  assert.deepEqual(short(result), winners);
+  // Everyone's place was saved when the week turned over.
+  board = await (await call("/api/board")).json();
+  assert.deepEqual(
+    board.people.filter((p) => p.was).map((p) => p.was).sort(),
+    [1, 2, 3],
+  );
+
+  // Running again counts the new week and leaves the winners alone.
+  work = { 3: [1, 0, 0] };
+  asked = [];
+  for (let i = 0; i < 4; i++) await countWeek(env, turn + 1000);
+  assert.equal(asked.every((from) => from === "2027-01-11T00:00:00Z"), true);
+  result = await weeks(env, turn + 1000);
+  assert.deepEqual(short(result), winners);
+  assert.deepEqual(
+    result.people.map((p) => [p.login, p.points, p.was]),
+    [["joiner", 3, null]],
+  );
+
+  // A batch GitHub keeps refusing shrinks, then is skipped instead of blocking the week.
+  broken = true;
+  const log = console.error;
+  console.error = () => {};
+  const after = async () =>
+    DB.prepare("SELECT after,tries FROM weeks WHERE week='live'").first();
+  await DB.prepare("UPDATE weeks SET after=0,tries=0 WHERE week='live'").run();
+  for (let i = 0; i < 4; i++) await countWeek(env, turn + 2000);
+  assert.deepEqual(await after(), { after: 0, tries: 4 });
+  await countWeek(env, turn + 2000);
+  assert.notEqual((await after()).after, 0);
+  console.error = log;
+  broken = false;
+
+  assert.equal((await (await call("/api/calendar/joiner")).json()).totalContributions, 7);
+  for (const path of ["JOINER", "nobody", "joiner?x=1"])
+    assert.equal((await call("/api/calendar/" + path)).status, 404);
   assert.equal((await rows())[3], "joiner");
   assert.deepEqual(
     (await DB.prepare("SELECT accessToken,refreshToken,idToken FROM account").all())

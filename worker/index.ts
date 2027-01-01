@@ -3,23 +3,11 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./schema";
 import query from "./query";
+import { claim, github, placeholder, type Env } from "./github";
+import { countWeek, weeks } from "./weeks";
 import ignored from "../data/ignored_repos.json";
 
-interface Env {
-  DB: D1Database;
-  JOIN_LIMIT: RateLimit;
-  BETTER_AUTH_URL: string;
-  BETTER_AUTH_SECRET: string;
-  GITHUB_CLIENT_ID: string;
-  GITHUB_CLIENT_SECRET: string;
-  GITHUB_TOKEN: string;
-}
-type Entry = {
-  source: string;
-  login: string;
-  profile: string | null;
-  updated: string;
-};
+const WEEK_CRON = "*/1 * * * *";
 const SITE = "https://topdevs.web.app";
 const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -52,31 +40,41 @@ function auth(e: Env) {
     },
   });
 }
-const DAY = 86400;
-const placeholder = "~";
-// GitHub handles can change hands, so look up the current one by numeric ID.
-async function claim(e: Env, id: string): Promise<string> {
-  const res = await fetch("https://api.github.com/user/" + id, {
-    headers: {
-      "User-Agent": "TopDevs",
-      Authorization: "Bearer " + e.GITHUB_TOKEN,
-    },
-  });
-  const info: any = await res.json();
-  if (!res.ok || String(info.id) !== id) throw Error("Identity lookup failed");
-  const { login } = info;
-  await e.DB.batch([
-    e.DB.prepare(
-      "DELETE FROM developers WHERE login=? AND gid IS NULL AND EXISTS(SELECT 1 FROM developers WHERE gid=?)",
-    ).bind(login, id),
-    // The previous holder was renamed too: hide them until their own refresh, next in the queue.
-    e.DB.prepare(
-      "UPDATE developers SET login=?||gid,attempted=0 WHERE login=? AND gid<>?",
-    ).bind(placeholder, login, id),
-    e.DB.prepare("UPDATE developers SET login=? WHERE gid=?").bind(login, id),
-  ]);
-  return login;
+// Cached at the edge only, so a purge after joining reaches every browser.
+function open(response: Response, age: number) {
+  response.headers.set("Access-Control-Allow-Origin", SITE);
+  response.headers.set(
+    "Cloudflare-CDN-Cache-Control",
+    "public, max-age=" + age,
+  );
+  return response;
 }
+// Commits from every finished calendar year. They no longer change, so count them once.
+async function countPast(e: Env, id: string, login: string, since: string) {
+  const year = new Date().getUTCFullYear();
+  const fields = [];
+  for (let y = +since.slice(0, 4); y < year; y++)
+    fields.push(
+      `y${y}:contributionsCollection(from:"${y}-01-01T00:00:00Z",to:"${y}-12-31T23:59:59Z"){totalCommitContributions}`,
+    );
+  let commits = 0;
+  if (fields.length) {
+    const r = await github(
+      e,
+      `query($login:String!){user(login:$login){${fields.join(" ")}}}`,
+      { login },
+    );
+    if (r.errors || !r.data?.user) throw Error("GitHub history unavailable");
+    for (const y of Object.values<any>(r.data.user))
+      commits += y.totalCommitContributions;
+  }
+  await e.DB.prepare(
+    "UPDATE developers SET past_commits=?,past_year=? WHERE gid=?",
+  )
+    .bind(commits, year, id)
+    .run();
+}
+const DAY = 86400;
 async function refresh(e: Env, id: string) {
   await e.DB.prepare(
     "UPDATE developers SET attempted=unixepoch() WHERE gid=?",
@@ -84,16 +82,11 @@ async function refresh(e: Env, id: string) {
     .bind(id)
     .run();
   const login = await claim(e, id);
-  const res = await fetch("https://api.github.com/graphql", {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + e.GITHUB_TOKEN,
-      "User-Agent": "TopDevs",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ query, variables: { login, from: new Date(Date.now() - 90 * DAY * 1000) } }),
+  const result = await github(e, query, {
+    login,
+    from: new Date(Date.now() - 90 * DAY * 1000),
+    year: new Date().getUTCFullYear() + "-01-01T00:00:00Z",
   });
-  const result: any = await res.json();
   const u = result.data?.user;
   if (result.errors || !u || String(u.databaseId) !== id)
     throw Error("GitHub data unavailable");
@@ -135,13 +128,16 @@ async function refresh(e: Env, id: string) {
       c.totalPullRequestContributions -
       excluded(c.pullRequestContributionsByRepository),
     issues_this_year: c.totalIssueContributions,
+    commits_since_january: u.year.totalCommitContributions,
+    total_prs: u.pullRequests.totalCount,
+    total_issues: u.issues.totalCount,
     total_stars: stars,
     top_languages: Object.keys(langs)
       .sort((a, b) => langs[b] - langs[a])
       .slice(0, 3),
   };
-  await e.DB.prepare(
-    "UPDATE developers SET profile=?,updated=?,attempted=attempted+? WHERE gid=?",
+  const counted = await e.DB.prepare(
+    "UPDATE developers SET profile=?,updated=?,attempted=attempted+? WHERE gid=? RETURNING past_year",
   )
     .bind(
       JSON.stringify(p),
@@ -150,7 +146,9 @@ async function refresh(e: Env, id: string) {
       dormant ? 6 * DAY : 0,
       id,
     )
-    .run();
+    .first<number>("past_year");
+  if (counted !== new Date().getUTCFullYear())
+    await countPast(e, id, login, u.createdAt).catch(console.error);
 }
 async function enroll(e: Env, userId: string) {
   const id = await e.DB.prepare(
@@ -182,33 +180,60 @@ export default {
       e.GITHUB_CLIENT_SECRET &&
       e.GITHUB_TOKEN
     );
-    if (path === "/api/board") {
+    // Dormant people are most of the data, so the front page loads without them.
+    const dormant = path === "/api/board/dormant";
+    if (path === "/api/board" || dormant) {
       const { results } = await e.DB.prepare(
-        "SELECT login,profile,updated,source FROM developers WHERE login NOT LIKE ?||'%' ORDER BY rowid",
+        `SELECT login,profile,updated,source,was,past_commits FROM developers WHERE login NOT LIKE ?||'%' AND json_extract(profile,'$.dormant') IS ${dormant ? "" : "NOT"} 1 ORDER BY rowid`,
       )
         .bind(placeholder)
-        .all<Entry>();
+        .all<{
+          login: string;
+          profile: string | null;
+          updated: string;
+          source: string;
+          was: number | null;
+          past_commits: number | null;
+        }>();
+      let updated = "";
+      // Profiles are stored as JSON, so join them as text: parsing thousands would exceed the CPU limit.
       const people = results.map((r) => {
-        return {
-          ...(r.profile ? JSON.parse(r.profile) : { login: r.login }),
-          source: r.source,
-        };
+        if (r.updated > updated) updated = r.updated;
+        return `${(r.profile || JSON.stringify({ login: r.login })).slice(0, -1)},"source":"${r.source}","was":${r.was},"past_commits":${r.past_commits}}`;
       });
-      const response = json({
-        ready,
-        people,
-        updated: results
-          .map((r) => r.updated)
-          .sort()
-          .pop(),
-      });
-      response.headers.set("Access-Control-Allow-Origin", SITE);
-      // Cached at the edge only, so a purge after joining reaches every browser.
-      response.headers.set(
-        "Cloudflare-CDN-Cache-Control",
-        "public, max-age=300",
+      return open(
+        new Response(
+          `{"ready":${ready},"updated":"${updated}","people":[${people}]}`,
+          {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store",
+            },
+          },
+        ),
+        300,
       );
-      return response;
+    }
+    if (path === "/api/weeks") return open(json(await weeks(e)), 300);
+    if (path.startsWith("/api/calendar/")) {
+      // One cacheable URL per listed person, so this cannot be used to spend the GitHub quota.
+      const login = path.slice(14);
+      const listed = await e.DB.prepare(
+        "SELECT login FROM developers WHERE login=? AND gid IS NOT NULL",
+      )
+        .bind(login)
+        .first<string>("login");
+      if (listed !== login || new URL(req.url).search) return json({}, 404);
+      const result = await github(
+        e,
+        "query($login:String!){user(login:$login){contributionsCollection{contributionCalendar{totalContributions weeks{firstDay contributionDays{contributionCount}}}}}}",
+        { login },
+      );
+      const calendar =
+        result.data?.user?.contributionsCollection.contributionCalendar;
+      return calendar
+        ? open(json(calendar), 21600)
+        : open(json({ error: "GitHub data unavailable" }, 502), 60);
     }
     if (!ready) return json({ error: "Sign-in is not configured" }, 503);
     const a = auth(e);
@@ -250,7 +275,7 @@ export default {
       let result = "/?error=join";
       try {
         result = "/?joined=" + (await enroll(e, s.user.id));
-        await ctx.cache?.purge({ pathPrefixes: ["/api/board"] });
+        await ctx.cache?.purge({ pathPrefixes: ["/api/board", "/api/weeks"] });
       } catch (error) {
         console.error(error);
       }
@@ -263,11 +288,16 @@ export default {
     }
     return json({}, 404);
   },
-  async scheduled(_: ScheduledController, e: Env) {
+  async scheduled(event: ScheduledController, e: Env) {
     if (!e.GITHUB_TOKEN) return;
-    // shortcut: 5 a minute, as 8 exceeded the free plan's 10 ms CPU, raise on a paid plan.
+    // Its own trigger, so it gets its own CPU allowance.
+    if (event.cron === WEEK_CRON) {
+      await countWeek(e);
+      return countWeek(e);
+    }
+    // shortcut: 3 a minute, as 5 with lifetime totals exceeded the free plan's 10 ms CPU, raise on a paid plan.
     const { results } = await e.DB.prepare(
-      "SELECT gid FROM developers WHERE gid IS NOT NULL AND attempted < unixepoch()-86400 ORDER BY attempted,rowid LIMIT 5",
+      "SELECT gid FROM developers WHERE gid IS NOT NULL AND attempted < unixepoch()-86400 ORDER BY attempted,rowid LIMIT 3",
     ).all<{ gid: string }>();
     await Promise.allSettled(results.map((row) => refresh(e, row.gid)));
   },

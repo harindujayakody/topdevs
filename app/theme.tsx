@@ -1,5 +1,6 @@
 "use client";
 import { Moon, Sun } from "lucide-react";
+import { Button } from "@/components/ui/button";
 export default function Theme() {
   function toggle() {
     const root = document.documentElement;
@@ -10,14 +11,15 @@ export default function Theme() {
     } catch {}
   }
   return (
-    <button
-      className="theme"
+    <Button
+      variant="ghost"
+      size="icon"
       onClick={toggle}
       aria-label="Switch light or dark theme"
       title="Switch theme"
     >
-      <Sun />
-      <Moon />
-    </button>
+      <Sun className="hidden dark:block" />
+      <Moon className="dark:hidden" />
+    </Button>
   );
 }

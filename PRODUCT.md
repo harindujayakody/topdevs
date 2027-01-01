@@ -1,0 +1,53 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Sri Lankan developers checking where they stand and who is active, often from a phone. Inferred from the site and its issues, not from user interviews.
+
+## Product Purpose
+
+TopDevs ranks public GitHub activity in Sri Lanka. It exists to get people to contribute more, so progress and recent wins matter as much as overall position.
+
+## Positioning
+
+A national board built from public GitHub data: people are listed without signing up, and joining confirms a listing.
+
+## Operating Context
+
+- Weeks run Monday 05:30 to Monday 05:30 Sri Lanka time, which is Monday 00:00 UTC.
+- Weekly points: commits 3, pull requests 5, issues 2. At most 200 commits and 50 pull requests count per person each week. Agreed by the owner.
+- Overall score covers the past year and adds stars and followers.
+- People with no activity in 90 days are Dormant: unranked and listed in their own tab, with a tag in the all-time list.
+
+## Capabilities and Constraints
+
+- Static Next.js site on Firebase, one Cloudflare Worker on the free plan, D1.
+- Profiles refresh in rotation, so numbers can be up to a day old.
+
+## Brand Commitments
+
+- Name: TopDevs. Logo: folded code brackets from `brand/`, in its dark and light versions.
+- Main search phrase: Sri Lankan developers.
+- Dark by default, light mode available.
+- Inter and Poppins for text, JetBrains Mono for numbers, shadcn/ui components, Lucide icons.
+- Gold, silver and bronze for the top three. Green for places gained, red for places lost.
+
+## Evidence on Hand
+
+Public GitHub data only. Never invent prizes, sponsors, user counts or testimonials.
+
+## Product Principles
+
+1. Say how every number is earned.
+2. Reward recent work, not only long history.
+3. Never imply that a listed person signed up or is verified.
+
+## Accessibility & Inclusion
+
+Keyboard operable, WCAG AA contrast in both themes, reduced motion respected, and no meaning carried by colour alone.

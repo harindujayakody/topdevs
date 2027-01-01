@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "files": [
+          "brand/web/examples/tokens.css"
+        ],
+        "createdAt": "2027-01-01T20:46:39.949Z",
+        "reason": "Claude: Geist is the font specified by the owner-supplied brand kit; sample file, not loaded by the site"
+      }
+    ]
+  }
+}
