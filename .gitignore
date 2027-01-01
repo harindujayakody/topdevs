@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+.wrangler/
+.dev.vars*
+.env*
+*.tsbuildinfo
+
+*.log
+.firebase/
+
+next-env.d.ts

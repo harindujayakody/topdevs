@@ -1,0 +1,1 @@
+ALTER TABLE developers ADD COLUMN source TEXT NOT NULL DEFAULT 'legacy';
