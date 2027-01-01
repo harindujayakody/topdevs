@@ -43,7 +43,7 @@ import {
   type Person,
   type Weeks,
 } from "./data";
-import { Brand, Footer } from "./frame";
+import { Brand, Footer, StarLink } from "./frame";
 import { Avatar, WeekClock } from "./parts";
 import { Profile } from "./profile";
 import { Rules } from "./rules";
@@ -404,6 +404,7 @@ export default function Home() {
             <BookOpen />
             <span className="hidden sm:inline">How it works</span>
           </Button>
+          <StarLink />
           <Theme />
           {me ? (
             <Button
