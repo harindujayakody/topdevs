@@ -88,6 +88,14 @@ SELECT group_concat(person ORDER BY commits) part FROM s WHERE min(${keys.join()
   return `{"people":[${part || ""}]}`;
 }
 
+// The most starred projects, as many per person as make it.
+export async function projects(e: Env) {
+  const { results } = await e.DB.prepare(
+    `SELECT json_patch(json_object(${PERSON}),r.value) part FROM developers d,json_each(d.repos) r WHERE d.login NOT LIKE '${placeholder}%' ORDER BY r.value->>'stars' DESC,d.rowid,r.key LIMIT 100`,
+  ).all<{ part: string }>();
+  return join(results);
+}
+
 export async function person(e: Env, login: string) {
   const row = await e.DB.prepare(
     `SELECT d.login,d.source,d.profile->>'bio' bio,${Object.entries(RECORDS)
@@ -100,10 +108,18 @@ export async function person(e: Env, login: string) {
   if (row?.login !== login) return null;
   const result = await github(
     e,
-    "query($login:String!){user(login:$login){contributionsCollection{contributionCalendar{totalContributions weeks{firstDay contributionDays{contributionCount}}}}}}",
+    "query($login:String!){user(login:$login){contributionsCollection{contributionCalendar{totalContributions weeks{firstDay contributionDays{contributionCount}}}} repositories(first:5,ownerAffiliations:OWNER,isFork:false,privacy:PUBLIC,orderBy:{field:STARGAZERS,direction:DESC}){nodes{name description stargazerCount primaryLanguage{name}}}}}",
     { login },
   );
   const calendar =
     result.data?.user?.contributionsCollection.contributionCalendar;
-  return { ...row, calendar };
+  const repos = result.data?.user?.repositories.nodes
+    .filter((r: any) => r.stargazerCount)
+    .map((r: any) => ({
+      repo: r.name,
+      stars: r.stargazerCount,
+      language: r.primaryLanguage?.name,
+      about: r.description,
+    }));
+  return { ...row, calendar, repos };
 }

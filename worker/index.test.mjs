@@ -38,6 +38,8 @@ const ctx = { cache: { purge: async () => void purges++ } };
 const call = (path, init) =>
   worker.fetch(new Request(SELF + path, init), env, ctx);
 
+const project = (name, stargazerCount) => ({ name, stargazerCount, description: null, primaryLanguage: { name: "Go" } });
+const starred = { renamed: [project("big", 50), project("small", 10), project("tiny", 9)], moved: [project("middle", 30)] };
 const handles = { 1: "renamed", 2: "moved", 3: "joiner" };
 globalThis.fetch = async (input, init) => {
   const url = String(input?.url ?? input);
@@ -76,6 +78,7 @@ globalThis.fetch = async (input, init) => {
             contributionsCollection: {
               contributionCalendar: { totalContributions: 7, weeks: [] },
             },
+            repositories: { nodes: starred.renamed },
           },
         },
       });
@@ -103,7 +106,7 @@ globalThis.fetch = async (input, init) => {
           year: { totalCommitContributions: 4 },
           recent: { hasAnyContributions: login !== "moved" },
           followers: total,
-          repositories: { ...total, nodes: [] },
+          repositories: { ...total, nodes: starred[login] || [] },
           contributionsCollection: {
             totalCommitContributions: 1,
             // Newest day last: two days in a row, then nothing yet today.
@@ -200,7 +203,7 @@ async function signIn(origin) {
 }
 
 try {
-  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks", "0009_streaks", "0010_fresh_start", "0011_reviews", "0012_streak_points"])
+  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks", "0009_streaks", "0010_fresh_start", "0011_reviews", "0012_streak_points", "0013_projects"])
     for (const sql of fs
       .readFileSync(`migrations/${f}.sql`, "utf8")
       .split(";")
@@ -253,6 +256,13 @@ try {
   assert.deepEqual(
     records.map((p) => [p.login, p.dormant, p.commits, p.prs, p.best, p.current]),
     [["renamed", false, 24, 30, 3, 2], ["moved", true, 24, 30, 3, 2]],
+  );
+
+  // One person can hold several places, and projects under 10 stars are left out.
+  const owned = (await (await call("/api/projects")).json()).people;
+  assert.deepEqual(
+    owned.map((p) => [p.login, p.repo, p.stars, p.language]),
+    [["renamed", "big", 50, "Go"], ["moved", "middle", 30, "Go"], ["renamed", "small", 10, "Go"]],
   );
 
   // Joining adopts an unclaimed row, returns to the site it began on and never stores tokens.
@@ -378,6 +388,7 @@ try {
 
   const person = await (await call("/api/person/joiner")).json();
   assert.deepEqual([person.calendar.totalContributions, person.prs], [7, 30]);
+  assert.deepEqual(person.repos.map((r) => r.repo), ["big", "small", "tiny"]);
   for (const path of ["JOINER", "nobody", "joiner?x=1"])
     assert.equal((await call("/api/person/" + path)).status, 404);
   assert.equal((await rows())[3], "joiner");

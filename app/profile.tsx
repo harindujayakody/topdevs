@@ -1,5 +1,5 @@
 "use client";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Star } from "lucide-react";
 import { useState } from "react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -272,6 +272,37 @@ export function Profile({
           <div role="status" aria-label="Loading points">
             <Skeleton className="h-36" />
           </div>
+        )}
+        {!!loaded?.repos?.length && (
+          <section>
+            <h3>Top starred projects</h3>
+            <ul className="mt-1.5 space-y-1.5 text-sm">
+              {loaded.repos.map((r) => (
+                <li key={r.repo} className="flex items-baseline gap-3">
+                  <span className="min-w-0 flex-1 truncate">
+                    <a
+                      href={`https://github.com/${who.login}/${r.repo}`}
+                      className="font-semibold hover:underline"
+                    >
+                      {r.repo}
+                    </a>
+                    {r.about && (
+                      <span className="ml-2 text-muted-foreground">
+                        {r.about}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex items-center gap-1 font-mono font-bold">
+                    <Star aria-hidden className="size-3.5 text-(--stars)" />
+                    {number(r.stars)}
+                    <span className="sr-only">
+                      {r.stars === 1 ? " star" : " stars"}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 sm:grid-cols-3">
           {facts.map(([label, value]) => (

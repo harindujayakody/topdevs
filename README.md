@@ -121,6 +121,7 @@ The Worker reads rankings from D1 and refreshes them with two jobs, both running
 |---|---|---|
 | `/api/board` | The top 100 and the totals | 15 minutes |
 | `/api/board/all` | Everyone active or pending, loaded for search, filters and "Show more" | 15 minutes |
+| `/api/projects` | The 100 most starred projects | 30 minutes |
 | `/api/board/dormant` | Dormant people | 1 hour |
 | `/api/records` | The top 100 for each all-time total and streak | 30 minutes |
 | `/api/weeks` | The live week and up to four finished weeks | 5 minutes |
