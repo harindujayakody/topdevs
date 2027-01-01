@@ -33,6 +33,10 @@
   </tr>
 </table>
 
+<p align="center">
+  <a href="https://topdevs.web.app/ranking-factors"><img src="brand/screenshots/ranking-factors.png" width="100%" alt="Ranking factors page: points for commits, pull requests, issues and code reviews"></a>
+</p>
+
 ## What the leaderboard shows
 
 - The overall ranking since 31 December 2026, with arrows for places gained or lost since Monday.
