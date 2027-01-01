@@ -44,6 +44,7 @@ function Leader({
           </span>
           <Avatar
             p={p}
+            size={224}
             className={cn(
               "border-3 border-ink",
               first ? "size-16 sm:size-28" : "size-14 sm:size-18",
@@ -76,7 +77,9 @@ function Leader({
               </span>
             </p>
             <p className="flex items-center gap-2 text-sm font-semibold">
-              {!!p.gained && <span>+{number(p.gained)} points this week</span>}
+              {!!p.gained && !!p.was && (
+                <span>+{number(p.gained)} points this week</span>
+              )}
               <Move now={place} was={p.was} solid />
             </p>
           </div>

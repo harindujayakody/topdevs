@@ -43,6 +43,7 @@ import {
   type Weeks,
 } from "./data";
 import { Avatar, WeekClock } from "./parts";
+import { FIRST_WEEK } from "./points";
 import { Profile } from "./profile";
 import { Rules } from "./rules";
 import Theme from "./theme";
@@ -68,7 +69,7 @@ const issues = pick("Issues", "issues", "issues");
 const stars = pick("Stars", "stars", "stars");
 const followers = pick("Followers", "followers", "followers");
 const points = pick("Points", "points", "points");
-const overall = [points, commits, prs, stars, followers];
+const yearly = [commits, prs, stars, followers];
 const weekly = [points, commits, prs, issues];
 const allTime = [commits, prs, issues, stars, followers];
 const streak = [
@@ -284,12 +285,13 @@ export default function Home() {
         <Board
           key={view}
           rows={shown}
-          columns={view === "dormant" ? overall.slice(1) : overall}
+          columns={view === "dormant" ? yearly : weekly}
           leaders={view === "ranking" && !filtered}
-          reasons={view === "ranking"}
+          // The first race is the whole ranking, so its columns already say this.
+          reasons={view === "ranking" && !!weeks && weeks.week !== FIRST_WEEK}
           filter={text + language}
           more={
-            view === "ranking" && !all && front!.ranked + front!.pending > 100
+            view === "ranking" && !all && front!.total > 100
               ? () => want(true)
               : undefined
           }
@@ -391,7 +393,7 @@ export default function Home() {
         <section className="flex flex-col justify-between gap-8 pt-10 pb-10 lg:flex-row lg:items-end lg:pt-16">
           <div>
             <h1 className="max-w-3xl text-4xl leading-[1.05] font-extrabold sm:text-6xl">
-              Sri Lankan developers, ranked by GitHub activity
+              Sri Lankan top developers, ranked by GitHub activity
             </h1>
             <p className="mt-5 min-h-6 text-muted-foreground">
               {front && (
@@ -515,7 +517,8 @@ export default function Home() {
             <TabsContent value="dormant">
               <Intro>
                 No public activity in the last 90 days, so no points and no
-                rank. New activity brings both back.
+                rank. Numbers cover the past year. New activity brings both
+                back.
               </Intro>
               {list}
             </TabsContent>
@@ -523,18 +526,17 @@ export default function Home() {
         )}
         <section className="mt-20 grid gap-x-12 gap-y-4 border-t pt-10 leading-relaxed text-muted-foreground lg:grid-cols-[1fr_2fr]">
           <h2 className="text-2xl text-foreground">
-            About this list of Sri Lankan developers
+            About the Sri Lankan top developers list
           </h2>
           <div className="max-w-prose space-y-3">
             <p>
-              TopDevs counts public commits, pull requests, issues, stars and
-              followers for Sri Lankan developers on GitHub. The overall ranking
-              covers the past year. The weekly race starts from zero every
-              Monday at 12:00 AM.
+              TopDevs ranks Sri Lankan developers by their public commits, pull
+              requests and issues on GitHub. Everyone started from zero on 31
+              December 2026, and each week’s race adds to the ranking. All-time
+              lists also cover stars, followers and streaks.
             </p>
             <p>
-              Most profiles came from community-submitted lists, so being here
-              doesn’t mean someone signed up. Join with GitHub to confirm yours,
+              Most people were added from public GitHub data, so being here doesn’t mean someone signed up. Join with GitHub to confirm yours,
               or{" "}
               <a
                 className="text-foreground underline underline-offset-4"

@@ -22,7 +22,7 @@ A national board built from public GitHub data: people are listed without signin
 
 - Weeks run Monday 00:00 to Sunday 23:59 Sri Lanka time. Agreed by the owner.
 - Weekly points: commits 3, pull requests 5, issues 2. At most 200 commits and 50 pull requests count per person each week. Agreed by the owner.
-- Overall points cover the past year and add stars and followers. Each activity has a limit, set in `app/points.ts`.
+- Overall points add up every weekly race since 31 December 2026. Stars and followers earn nothing. The rule is in `app/points.ts`. Agreed by the owner.
 - The first weekly race counts from 31 December 2026, and there are no winners from before it. Agreed by the owner.
 - People with no activity in 90 days are Dormant: unranked and listed in their own tab, with a tag in the all-time list.
 
@@ -34,7 +34,7 @@ A national board built from public GitHub data: people are listed without signin
 ## Brand Commitments
 
 - Name: TopDevs. Logo: folded code brackets from `brand/`, in its dark and light versions.
-- Main search phrase: Sri Lankan developers.
+- Main search phrase: Sri Lankan top developers.
 - Dark by default, light mode available.
 - Inter and Poppins for text, JetBrains Mono for numbers, shadcn/ui components, Lucide icons.
 - Gold, silver and bronze for the top three. Green for places gained, red for places lost.

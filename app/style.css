@@ -90,9 +90,9 @@
   --radius-lg: 12px;
   --radius-md: 6px;
   --radius-sm: 4px;
-  --font-sans: "Inter Variable", sans-serif;
-  --font-heading: "Poppins", "Inter Variable", sans-serif;
-  --font-mono: "JetBrains Mono Variable", monospace;
+  --font-sans: var(--inter), sans-serif;
+  --font-heading: var(--poppins), var(--inter), sans-serif;
+  --font-mono: var(--mono), monospace;
 }
 @layer base {
   * {

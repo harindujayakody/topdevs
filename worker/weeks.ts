@@ -1,5 +1,5 @@
 import { claim, github, type Env } from "./github";
-import { FIRST_WEEK, SRI_LANKA, weekFrom } from "../app/points";
+import { FIRST_WEEK, RULES, SRI_LANKA, weekFrom } from "../app/points";
 
 const DAY = 86_400_000;
 // The Monday, in Sri Lanka's calendar, of the week that holds `now`.
@@ -13,6 +13,10 @@ export function weekStart(now: number, back = 0) {
 // Four finished weeks are kept, but nothing from before the first race.
 const oldest = (now: number) =>
   weekStart(now, 4) > FIRST_WEEK ? weekStart(now, 4) : FIRST_WEEK;
+const POINTS = RULES.map(({ key, each, max }) => {
+  const n = `(value->>'${key}')`;
+  return `${max ? `min(${n},${max})` : n}*${each}`;
+}).join("+");
 // Fewer people per request after each failure, as GitHub rejects heavy batches.
 const SIZES = [40, 10, 3, 1];
 type Row = { row: number; login: string; gid: string };
@@ -111,7 +115,7 @@ export async function countWeek(e: Env, now = Date.now()) {
     await e.DB.batch([
       e.DB.prepare(
         `INSERT INTO weekly(week,gid,commits,prs,issues,points)
-SELECT ?1,gid,commits,prs,issues,points FROM (SELECT value->>'gid' gid,value->>'commits' commits,value->>'prs' prs,value->>'issues' issues,min(value->>'commits',200)*3+min(value->>'prs',50)*5+(value->>'issues')*2 points FROM json_each(?2)) WHERE points>0
+SELECT ?1,gid,commits,prs,issues,points FROM (SELECT value->>'gid' gid,value->>'commits' commits,value->>'prs' prs,value->>'issues' issues,${POINTS} points FROM json_each(?2)) WHERE points>0
 ON CONFLICT(week,gid) DO UPDATE SET commits=excluded.commits,prs=excluded.prs,issues=excluded.issues,points=excluded.points
 WHERE commits<>excluded.commits OR prs<>excluded.prs OR issues<>excluded.issues`,
       ).bind(week, JSON.stringify(counts)),

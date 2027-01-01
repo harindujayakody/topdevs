@@ -33,15 +33,17 @@ function Since({ p }: { p: Person }) {
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
         <Move now={p.rank} was={p.was} />
         <span>
-          {by > 0
-            ? `Gained ${places(by)}, from #${p.was} to #${p.rank}.`
-            : by < 0
-              ? `Lost ${places(-by)}, from #${p.was} to #${p.rank}. Others earned more.`
-              : "Same place."}
+          {!p.was
+            ? "First week in the ranking. Arrows start next week."
+            : by > 0
+              ? `Gained ${places(by)}, from #${p.was} to #${p.rank}.`
+              : by < 0
+                ? `Lost ${places(-by)}, from #${p.was} to #${p.rank}. Others earned more.`
+                : "Same place."}
         </span>
         {!!p.gained && (
           <span className="font-mono font-bold text-up">
-            +{number(p.gained)} ranking points
+            +{number(p.gained)} points
           </span>
         )}
         <Gains week={p.week} />
@@ -54,16 +56,17 @@ function Points({ p, ranked }: { p: Person; ranked: number }) {
   const [on, point] = useState("");
   const total = p.points || 1;
   let before = 0;
-  const parts = RULES.map((r) => {
+  const parts = RULES.map((r, i) => {
     const n = read(p, r.key) || 0;
-    const earned = Math.min(n, r.max) * r.each;
+    const counted = p.counted?.[i] ?? n;
+    const earned = counted * r.each;
     const middle = ((before + earned / 2) / total) * 100;
     before += earned;
-    return { ...r, n, earned, middle };
+    return { ...r, n, counted, earned, middle };
   });
   const shown = parts.find((x) => x.key === on);
   const count = (x: (typeof parts)[number]) =>
-    (x.n > x.max ? `${number(x.max)} of ${number(x.n)}` : number(x.n)) +
+    (x.n > x.counted ? `${number(x.counted)} of ${number(x.n)}` : number(x.n)) +
     " " +
     (x.n === 1 ? x.label.slice(0, -1) : x.label).toLowerCase();
   return (
@@ -106,7 +109,7 @@ function Points({ p, ranked }: { p: Person; ranked: number }) {
           )}
         </div>
       </div>
-      <ul className="mt-2 grid grid-cols-3 gap-x-2 gap-y-1 sm:grid-cols-5">
+      <ul className="mt-2 grid grid-cols-3 gap-x-2">
         {parts.map((x) => (
           <li key={x.key}>
             <button
@@ -182,6 +185,7 @@ export function Profile({
       >
         <Avatar
           p={who}
+          size={160}
           className={cn("size-14 sm:size-16", medal && "border-3 border-ink")}
         />
         <div className="min-w-0 flex-1 basis-40">
@@ -254,7 +258,7 @@ export function Profile({
           <p className="text-muted-foreground">
             {p.dormant
               ? "Not ranked, with no activity in the last 90 days."
-              : "Not ranked yet. Stats are on the way."}
+              : "Not ranked yet. The next commit, pull request or issue brings a place."}
           </p>
         ) : failed ? (
           <p className="text-muted-foreground">
@@ -288,7 +292,9 @@ export function Profile({
                 ? "Public listing, submitted by the community"
                 : loaded.source === "joined"
                   ? "Joined with GitHub"
-                  : "Imported from DevRank LK"}
+                  : loaded.source === "search"
+                    ? "Added from public GitHub data"
+                    : "Imported from DevRank LK"}
           </DialogDescription>
           <div className="flex flex-wrap gap-2">
             {onForget && (

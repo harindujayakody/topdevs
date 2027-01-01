@@ -9,17 +9,17 @@ import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { number } from "./data";
 import { RULES } from "./points";
 
-const most = Math.max(...RULES.map((r) => r.each * r.max));
+const most = Math.max(...RULES.map((r) => r.each));
 const notes: [LucideIcon, string, string][] = [
   [
     CalendarDays,
     "This week",
-    "Weeks start on Monday at 12:00 AM and end on Sunday at 11:59 PM, Sri Lanka time. Everyone starts from zero. Only that week’s commits, pull requests and issues count, up to 200 commits and 50 pull requests.",
+    "Weeks start on Monday at 12:00 AM and end on Sunday at 11:59 PM, Sri Lanka time. The weekly race starts from zero each time, and its points add to your total in the Ranking.",
   ],
   [
     ArrowUpDown,
     "Places gained and lost",
-    "Arrows compare your place now with your place without this week’s work. They start again every Monday.",
+    "Arrows compare your place now with your place when the week began, so they start in your second week.",
   ],
   [
     Flame,
@@ -41,9 +41,9 @@ export function Rules() {
           How it works
         </DialogTitle>
         <DialogDescription className="mt-2 max-w-prose text-base">
-          Points cover your public GitHub activity from the past year. Each
-          activity has a limit, so automated commits or one viral repository
-          can’t decide the ranking.
+          Everyone started from zero on 31 December 2026. Each week’s commits,
+          pull requests and issues earn points, and your rank is the total.
+          Weekly limits stop automated work from deciding the ranking.
         </DialogDescription>
         <ul className="mt-7 space-y-4">
           {RULES.map((r) => (
@@ -61,11 +61,14 @@ export function Rules() {
                 <p className="flex flex-wrap items-baseline justify-between gap-x-4">
                   <span className="font-semibold">{r.label}</span>
                   <span className="text-sm text-muted-foreground">
-                    first <span className="font-mono">{number(r.max)}</span>{" "}
-                    count, max{" "}
-                    <span className="font-mono font-bold text-foreground">
-                      {number(r.each * r.max)}
-                    </span>
+                    {r.max ? (
+                      <>
+                        first <span className="font-mono">{number(r.max)}</span>{" "}
+                        each week count
+                      </>
+                    ) : (
+                      "all count"
+                    )}
                   </span>
                 </p>
                 <span
@@ -75,7 +78,7 @@ export function Rules() {
                   <span
                     className="block h-full rounded-sm"
                     style={{
-                      width: `${((r.each * r.max) / most) * 100}%`,
+                      width: `${(r.each / most) * 100}%`,
                       background: `var(--${r.key})`,
                     }}
                   />
@@ -99,10 +102,10 @@ export function Rules() {
         ))}
       </div>
       <p className="border-t p-6 text-sm leading-relaxed text-muted-foreground sm:px-8">
-        Stars come from your top 100 public repositories, without forks. Most
-        profiles were submitted by the community, so a listing doesn’t mean
-        someone is a member or has a verified location. For corrections or
-        removal,{" "}
+        Stars and followers don’t earn points, but have their own All-time
+        lists. Most people were added from public GitHub data, so a listing
+        doesn’t mean someone is a member or has a verified location. For
+        corrections or removal,{" "}
         <a
           className="text-foreground underline underline-offset-4"
           href="https://github.com/harindujayakody/topdevs/issues/new"

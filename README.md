@@ -7,7 +7,7 @@
   </a>
 </p>
 
-<h1 align="center">TopDevs: Sri Lankan developers ranked by GitHub activity</h1>
+<h1 align="center">TopDevs: Sri Lankan top developers on GitHub</h1>
 
 <p align="center">
   <a href="https://topdevs.web.app"><img src="https://img.shields.io/website?url=https%3A%2F%2Ftopdevs.web.app&label=topdevs.web.app" alt="Website status"></a>
@@ -22,11 +22,11 @@
   <img src="https://img.shields.io/badge/Cloudflare-Workers_%2B_D1-F38020?logo=cloudflare&logoColor=white" alt="Cloudflare Workers and D1">
 </p>
 
-[TopDevs](https://topdevs.web.app) is a public leaderboard of about 5,000 Sri Lankan developers, built from their public GitHub activity. Find someone by name, handle or language, then open their profile for a year of contributions and their totals.
+[TopDevs](https://topdevs.web.app) is a public leaderboard of about 6,400 Sri Lankan developers, built from their public GitHub activity. Find someone by name, handle or language, then open their profile for a year of contributions and their totals.
 
 ## What the leaderboard shows
 
-- The overall ranking for the past year, with arrows for places gained or lost since Monday.
+- The overall ranking since 31 December 2026, with arrows for places gained or lost since Monday.
 - This week's race, with a countdown to the finish.
 - The top 10 from each of the last four weeks.
 - Each person's most used language, counted by repositories, and their progress against last week.
@@ -38,17 +38,17 @@ The site opens in dark mode and remembers if you switch to light.
 
 ## How Sri Lankan developers are ranked
 
-| Activity | Points | Most that count in the past year | Most that count in a week |
-|---|---|---|---|
-| Commit | 3 | 2,000 | 200 |
-| Pull request | 5 | 500 | 50 |
-| Issue | 2 | 500 | No limit |
-| Star | 4 | 1,000 | Not counted |
-| Follower | 1 | 1,000 | Not counted |
+Everyone started from zero on 31 December 2026. Each week's points add to the overall ranking.
 
-The limits stop sheer volume from winning. Stars come from a person's top 100 public non-fork repositories. Points measure public activity, not skill. The overall rule lives in `app/points.ts`, which the Worker and the site share.
+| Activity | Points | Most that count in a week |
+|---|---|---|
+| Commit | 3 | 200 |
+| Pull request | 5 | 50 |
+| Issue | 2 | No limit |
 
-Arrows compare someone's place now with their place without this week's commits, pull requests and issues. A streak is a run of days with at least one contribution, counted over the past 365 days.
+The limits stop sheer volume from winning. Stars and followers earn no points but have their own all-time lists. Stars come from a person's top 100 public non-fork repositories. Points measure public activity, not skill. The rule lives in `app/points.ts`, which the Worker and the site share.
+
+Arrows compare someone's place now with their place when the week began. A streak is a run of days with at least one contribution, counted over the past 365 days.
 
 A week runs from Monday 00:00 to Sunday 23:59, Sri Lanka time. GitHub counts whole days and may date work by UTC, so the final count starts at 05:30 on Monday. Each finished week's top 10 is saved once, by numeric GitHub ID, and isn't recounted. The first race opened partway through its week, on 31 December 2026, and nothing earlier is kept. The all-time list uses raw totals with no score.
 
@@ -56,7 +56,13 @@ A week runs from Monday 00:00 to Sunday 23:59, Sri Lanka time. GitHub counts who
 
 To join, choose "Join with GitHub" on [the site](https://topdevs.web.app). To correct or remove a listing, [open an issue](https://github.com/harindujayakody/topdevs/issues/new) with the public handle. Issues are public, so leave out passwords and private details.
 
-Most profiles came from public lists. A listing doesn't mean the person signed up, endorses TopDevs or has a verified location.
+## Data and consent
+
+The dataset came from GitHub's public API, public repository records and the [DevRank LK](https://github.com/ktauchathuranga/devrank-lk) repository. It contains no private account data, passwords or private repositories.
+
+Most people were added from these public sources and did not sign up. A listing doesn't mean the person endorses TopDevs or has a verified location.
+
+**To opt out, [open an issue](https://github.com/harindujayakody/topdevs/issues/new?title=Opt%20out) with your GitHub handle.**
 
 ## Tech stack
 

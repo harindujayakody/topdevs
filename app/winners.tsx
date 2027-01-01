@@ -166,6 +166,7 @@ export function WinnersDialog({
                 </div>
                 <Avatar
                   p={p}
+                  size={224}
                   className={cn(
                     "mt-2 border-3 border-ink sm:mt-4",
                     i ? "size-12 sm:size-18" : "size-16 sm:size-28",
