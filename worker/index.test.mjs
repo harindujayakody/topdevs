@@ -256,8 +256,8 @@ try {
   assert.equal(await signIn(SELF), SELF + "/?joined=1&as=joiner");
   assert.equal(purges, 2);
 
-  // Weeks end on Sunday 23:59 UTC and the next starts on Monday 00:00 UTC.
-  const turn = Date.parse("2027-01-11T00:00:00Z");
+  // Weeks turn over at midnight on Monday in Sri Lanka.
+  const turn = Date.parse("2027-01-11T00:00:00+05:30");
   assert.equal(weekStart(turn - 1), "2027-01-04");
   assert.equal(weekStart(turn), "2027-01-11");
   assert.equal(weekFrom("2026-12-28"), "2026-12-31");
@@ -265,7 +265,7 @@ try {
 
   // Nothing before the first race is counted or kept.
   await countWeek(env, Date.parse("2027-01-02T00:00:00Z"));
-  assert.equal(asked[0], "2026-12-31T00:00:00Z");
+  assert.equal(asked[0], "2026-12-31T00:00:00+05:30");
   assert.deepEqual((await DB.prepare("SELECT week FROM weeks").all()).results, [{ week: "live" }]);
   asked = [];
   await DB.prepare("UPDATE weeks SET after=0 WHERE week='live'").run();
@@ -278,10 +278,21 @@ try {
   work = { 1: [5000, 0, 0], 2: [10, 200, 1], 3: [0, 0, 0] };
   handles[2] = "moved-again";
   assert.deepEqual((await weeks(env, turn)).past.length, 0);
-  await countWeek(env, turn);
-  assert.equal(asked[0], "2027-01-04T00:00:00Z");
-  await countWeek(env, turn);
-  let result = await weeks(env, turn);
+  await DB.prepare("INSERT INTO weeks(week,winners) VALUES('2026-12-28','[]')").run();
+  // The finished week waits until GitHub's own Sunday is over.
+  const closed = turn + 5.5 * 3_600_000;
+  const waiting = async () =>
+    (await DB.prepare("SELECT count(*) n FROM weeks WHERE week='2027-01-04'").first("n"));
+  await countWeek(env, closed - 1);
+  assert.equal(await waiting(), 0);
+  assert.equal(asked[0], "2027-01-11T00:00:00+05:30");
+  await DB.prepare("DELETE FROM weekly").run();
+  await DB.prepare("UPDATE weeks SET after=0 WHERE week='live'").run();
+  asked = [];
+  await countWeek(env, closed);
+  assert.equal(asked[0], "2027-01-04T00:00:00+05:30");
+  await countWeek(env, closed);
+  let result = await weeks(env, closed);
   const winners = [
     { week: "2027-01-04", people: [["renamed", 600], ["moved-again", 282]] },
   ];
@@ -332,7 +343,7 @@ try {
   work = { 3: [1, 0, 0] };
   asked = [];
   for (let i = 0; i < 4; i++) await countWeek(env, turn + 1000);
-  assert.equal(asked.every((from) => from === "2027-01-11T00:00:00Z"), true);
+  assert.equal(asked.every((from) => from === "2027-01-11T00:00:00+05:30"), true);
   result = await weeks(env, turn + 1000);
   assert.deepEqual(short(result), winners);
   assert.deepEqual(

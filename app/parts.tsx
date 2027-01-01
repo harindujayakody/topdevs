@@ -22,7 +22,7 @@ import {
   type Entry,
 } from "./data";
 import { COLORS } from "./languages";
-import { weekFrom } from "./points";
+import { SRI_LANKA, weekFrom } from "./points";
 
 export function Avatar({ p, className }: { p: Entry; className?: string }) {
   return (
@@ -125,13 +125,13 @@ export function Progress({ race }: { race?: Entry["race"] }) {
 export function Language({ name }: { name?: string }) {
   if (!name) return null;
   return (
-    <span className="inline-flex h-5.5 shrink-0 items-center gap-1.5 rounded-full border border-current/25 px-2 text-xs font-semibold text-foreground in-[.metal]:text-ink">
+    <span className="inline-flex max-w-full items-center gap-2 text-sm">
       <span
         aria-hidden
-        className="size-2.5 rounded-full ring-1 ring-current/40"
+        className="size-3 shrink-0 rounded-full ring-1 ring-current/30"
         style={{ background: COLORS[name] || "var(--muted-foreground)" }}
       />
-      {name}
+      <span className="truncate">{name}</span>
     </span>
   );
 }
@@ -196,7 +196,7 @@ export function WeekClock() {
     return () => clearInterval(timer);
   }, []);
   const left = now ? Math.floor((weekEnd(now) - now) / 1000) : 0;
-  const end = weekEnd(now);
+  const end = weekEnd(now) + SRI_LANKA;
   const from = weekFrom(new Date(end - 7 * 864e5).toISOString().slice(0, 10));
   const length = Math.round((end - Date.parse(from)) / 864e5);
   const passed = now ? length - left / 86400 : 0;
@@ -204,7 +204,7 @@ export function WeekClock() {
   return (
     <div className="w-full lg:w-96">
       <p className="text-sm text-muted-foreground">
-        This week ends Sunday, 11:59 PM UTC
+        This week ends Sunday, 11:59 PM Sri Lanka time
       </p>
       <p
         role="timer"

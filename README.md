@@ -50,7 +50,7 @@ The limits stop sheer volume from winning. Stars come from a person's top 100 pu
 
 Arrows compare someone's place now with their place without this week's commits, pull requests and issues. A streak is a run of days with at least one contribution, counted over the past 365 days.
 
-A week runs from Monday 00:00 to Sunday 23:59, global time (UTC). Each finished week's top 10 is saved once, by numeric GitHub ID, and isn't recounted. The first race opened partway through its week, on 31 December 2026, and nothing earlier is kept. The all-time list uses raw totals with no score.
+A week runs from Monday 00:00 to Sunday 23:59, Sri Lanka time. GitHub counts whole days and may date work by UTC, so the final count starts at 05:30 on Monday. Each finished week's top 10 is saved once, by numeric GitHub ID, and isn't recounted. The first race opened partway through its week, on 31 December 2026, and nothing earlier is kept. The all-time list uses raw totals with no score.
 
 ## Join, correct or remove a profile
 

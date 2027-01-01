@@ -20,7 +20,7 @@ A national board built from public GitHub data: people are listed without signin
 
 ## Operating Context
 
-- Weeks run Monday 00:00 to Sunday 23:59 global time (UTC). Agreed by the owner.
+- Weeks run Monday 00:00 to Sunday 23:59 Sri Lanka time. Agreed by the owner.
 - Weekly points: commits 3, pull requests 5, issues 2. At most 200 commits and 50 pull requests count per person each week. Agreed by the owner.
 - Overall points cover the past year and add stars and followers. Each activity has a limit, set in `app/points.ts`.
 - The first weekly race counts from 31 December 2026, and there are no winners from before it. Agreed by the owner.

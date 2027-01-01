@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { weekFrom } from "./points";
+import { SRI_LANKA, weekFrom } from "./points";
 
 export const api = process.env.NEXT_PUBLIC_WORKER_URL || "";
 // Anyone in any list. Numbers are read by column, as each list carries its own.
@@ -107,10 +107,10 @@ export function useActivity(login: string) {
 }
 
 const DAY = 86_400_000;
-// Weeks run on global time (UTC): Monday 00:00 to Sunday 23:59.
+// The moment the running week ends: Monday 00:00 in Sri Lanka.
 export function weekEnd(now: number) {
-  const day = Math.floor(now / DAY);
-  return (day - ((day + 3) % 7) + 7) * DAY;
+  const day = Math.floor((now + SRI_LANKA) / DAY);
+  return (day - ((day + 3) % 7) + 7) * DAY - SRI_LANKA;
 }
 export function weekLabel(week: string) {
   const day = (ms: number) =>
