@@ -12,6 +12,7 @@
 ## Pages
 
 - [Ranking](https://topdevs.web.app/): total points since 31 December 2026
+- [Ranking factors](https://topdevs.web.app/ranking-factors): how points work, and how the ranking differs from the weekly race
 - [This week](https://topdevs.web.app/#week): the running weekly race
 - [Streaks](https://topdevs.web.app/#streaks): most days in a row with a contribution
 - [Past winners](https://topdevs.web.app/#winners): the top 10 of each finished week, for the last four weeks

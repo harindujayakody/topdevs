@@ -205,11 +205,22 @@
     color-mix(in srgb, var(--foreground) 12%, transparent),
     transparent
   );
-  animation: sweep 1.6s ease-in-out infinite;
+  animation: sweep 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 @keyframes sweep {
-  to {
+  /* A rest between passes keeps it calm. */
+  75%,
+  100% {
     transform: translateX(100%);
+  }
+}
+/* Lists fade in over the place their placeholder held. */
+.arrive {
+  animation: arrive 0.5s ease-out;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

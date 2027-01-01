@@ -28,3 +28,5 @@ export const SRI_LANKA = 5.5 * 3_600_000;
 export const FIRST_WEEK = "2026-12-28";
 export const weekFrom = (week: string) =>
   week === FIRST_WEEK ? "2026-12-31" : week;
+
+export const number = (n: number) => n.toLocaleString("en-US");

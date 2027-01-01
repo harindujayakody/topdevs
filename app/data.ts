@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { SRI_LANKA, weekFrom } from "./points";
+import { number, SRI_LANKA, weekFrom } from "./points";
 
 export const api = process.env.NEXT_PUBLIC_WORKER_URL || "";
 // Anyone in any list. Numbers are read by column, as each list carries its own.
@@ -64,7 +64,7 @@ export type Activity = {
 export type Column = { label: string; key: string; unit?: string };
 export const read = (row: Entry, key: string) =>
   (row as unknown as Record<string, number | null | undefined>)[key];
-export const number = (n: number) => n.toLocaleString("en-US");
+export { number };
 
 async function get<T>(path: string, fresh = false): Promise<T> {
   // After joining, skip the copy this browser already has.

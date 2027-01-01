@@ -2,6 +2,7 @@
   "hosting": {
     "site": "topdevs",
     "public": "out",
+    "cleanUrls": true,
     "ignore": [
       "**/.*",
       "**/node_modules/**"
