@@ -58,7 +58,7 @@ Everyone started from zero on 31 December 2026. Each week's points add to the ov
 
 The limits stop sheer volume from winning. Stars and followers earn no points but have their own all-time lists. Stars come from a person's top 100 public non-fork repositories. Points measure public activity, not skill. The rule lives in `app/points.ts`, which the Worker and the site share.
 
-Arrows compare someone's place now with their place when the week began. A streak is a run of days with at least one contribution, counted over the past 365 days.
+The [ranking factors page](https://topdevs.web.app/ranking-factors) shows how the overall ranking differs from the weekly race. Arrows compare someone's place now with their place when the week began. A streak is a run of days with at least one contribution, counted over the past 365 days.
 
 A week runs from Monday 00:00 to Sunday 23:59, Sri Lanka time. GitHub counts whole days and may date work by UTC, so the final count starts at 05:30 on Monday. Each finished week's top 10 is saved once, by numeric GitHub ID, and isn't recounted. The first race opened partway through its week, on 31 December 2026, and nothing earlier is kept. The all-time list uses raw totals with no score.
 

@@ -5,9 +5,9 @@ import {
   Moon,
   type LucideIcon,
 } from "lucide-react";
+import { cn } from "cn";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { number } from "./data";
-import { RULES } from "./points";
+import { number, RULES } from "./points";
 
 const most = Math.max(...RULES.map((r) => r.each));
 const notes: [LucideIcon, string, string][] = [
@@ -33,6 +33,52 @@ const notes: [LucideIcon, string, string][] = [
   ],
 ];
 
+export function Factors({ className }: { className?: string }) {
+  return (
+    <ul className={cn("space-y-4", className)}>
+      {RULES.map((r) => (
+        <li
+          key={r.key}
+          className="grid grid-cols-[3.5rem_1fr] items-center gap-x-4"
+        >
+          <span
+            className="font-mono text-4xl font-extrabold tracking-tighter"
+            style={{ color: `var(--${r.key})` }}
+          >
+            +{r.each}
+          </span>
+          <div>
+            <p className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <span className="font-semibold">{r.label}</span>
+              <span className="text-sm text-muted-foreground">
+                {r.max ? (
+                  <>
+                    first <span className="font-mono">{number(r.max)}</span>{" "}
+                    each week count
+                  </>
+                ) : (
+                  "all count"
+                )}
+              </span>
+            </p>
+            <span
+              aria-hidden
+              className="mt-2 block h-2.5 overflow-hidden rounded-sm bg-(--heat-0)"
+            >
+              <span
+                className="block h-full rounded-sm"
+                style={{
+                  width: `${(r.each / most) * 100}%`,
+                  background: `var(--${r.key})`,
+                }}
+              />
+            </span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
 export function Rules() {
   return (
     <>
@@ -44,50 +90,16 @@ export function Rules() {
           Everyone started from zero on 31 December 2026. Each week’s commits,
           pull requests, issues and code reviews earn points, and your rank is
           the total. Weekly limits stop automated work from deciding the
-          ranking.
+          ranking.{" "}
+          <a
+            className="text-foreground underline underline-offset-4"
+            href="/ranking-factors"
+          >
+            See every ranking factor
+          </a>
+          .
         </DialogDescription>
-        <ul className="mt-7 space-y-4">
-          {RULES.map((r) => (
-            <li
-              key={r.key}
-              className="grid grid-cols-[3.5rem_1fr] items-center gap-x-4"
-            >
-              <span
-                className="font-mono text-4xl font-extrabold tracking-tighter"
-                style={{ color: `var(--${r.key})` }}
-              >
-                +{r.each}
-              </span>
-              <div>
-                <p className="flex flex-wrap items-baseline justify-between gap-x-4">
-                  <span className="font-semibold">{r.label}</span>
-                  <span className="text-sm text-muted-foreground">
-                    {r.max ? (
-                      <>
-                        first <span className="font-mono">{number(r.max)}</span>{" "}
-                        each week count
-                      </>
-                    ) : (
-                      "all count"
-                    )}
-                  </span>
-                </p>
-                <span
-                  aria-hidden
-                  className="mt-2 block h-2.5 overflow-hidden rounded-sm bg-(--heat-0)"
-                >
-                  <span
-                    className="block h-full rounded-sm"
-                    style={{
-                      width: `${(r.each / most) * 100}%`,
-                      background: `var(--${r.key})`,
-                    }}
-                  />
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <Factors className="mt-7" />
       </div>
       <div className="grid gap-x-10 gap-y-7 border-t bg-muted p-6 sm:grid-cols-2 sm:p-8">
         {notes.map(([Icon, title, text]) => (

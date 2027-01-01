@@ -11,6 +11,7 @@ import {
   Search,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { preload } from "react-dom";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,8 +43,8 @@ import {
   type Person,
   type Weeks,
 } from "./data";
+import { Brand, Footer } from "./frame";
 import { Avatar, WeekClock } from "./parts";
-import { FIRST_WEEK } from "./points";
 import { Profile } from "./profile";
 import { Rules } from "./rules";
 import Theme from "./theme";
@@ -162,6 +163,10 @@ function announced(week: string) {
   }
 }
 export default function Home() {
+  // Ask for the lists while the scripts are still loading.
+  if (api)
+    for (const path of ["/api/board", "/api/weeks"])
+      preload(api + path, { as: "fetch", crossOrigin: "anonymous" });
   const [front, set] = useState<Front | null>(null);
   const [weeks, setWeeks] = useState<Weeks | null>(null);
   const [state, move] = useState<"loading" | "failed" | "done">("loading");
@@ -210,6 +215,8 @@ export default function Home() {
       const [board, race] = await Promise.all([
         get<Front>("/api/board", !!joined),
         get<Weeks>("/api/weeks", !!joined).catch(() => null),
+        // A placeholder that flashes past looks broken, so it stays until 0.9 s after opening.
+        new Promise((done) => setTimeout(done, 900 - performance.now())),
       ]);
       set(board);
       setWeeks(race);
@@ -339,8 +346,7 @@ export default function Home() {
           rows={shown}
           columns={view === "dormant" ? yearly : weekly}
           leaders={view === "ranking" && !filtered}
-          // The first race is the whole ranking, so its columns already say this.
-          reasons={view === "ranking" && !!weeks && weeks.week !== FIRST_WEEK}
+          reasons={view === "ranking"}
           filter={text + language}
           more={
             view === "ranking" && !all && front!.total > 100
@@ -389,26 +395,7 @@ export default function Home() {
     <>
       <header className="sticky top-0 z-40 border-b bg-background">
         <nav className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6">
-          <a
-            href="/"
-            className="mr-auto flex items-center gap-2.5 font-heading text-xl font-extrabold tracking-tight"
-          >
-            <img
-              src="/mark-dark.svg"
-              width="36"
-              height="36"
-              alt=""
-              className="hidden dark:block"
-            />
-            <img
-              src="/mark-light.svg"
-              width="36"
-              height="36"
-              alt=""
-              className="dark:hidden"
-            />
-            TopDevs
-          </a>
+          <Brand />
           <Button
             variant="ghost"
             aria-label="How it works"
@@ -592,7 +579,14 @@ export default function Home() {
               TopDevs ranks Sri Lankan developers by their public commits, pull
               requests, issues and code reviews on GitHub. Everyone started from
               zero on 31 December 2026, and each week’s race adds to the
-              ranking. All-time lists also cover stars, followers and streaks.
+              ranking. See the{" "}
+              <a
+                className="text-foreground underline underline-offset-4"
+                href="/ranking-factors"
+              >
+                ranking factors
+              </a>
+              .
             </p>
             <p>
               Most people were added from public GitHub data, so being here
@@ -609,22 +603,7 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-x-8 gap-y-2 px-4 py-8 text-sm text-muted-foreground sm:px-6 [&_a]:underline [&_a]:underline-offset-4 [&_a:hover]:text-foreground">
-          <p>
-            Inspired by{" "}
-            <a href="https://github.com/ktauchathuranga/devrank-lk">
-              DevRank LK
-            </a>{" "}
-            by Ashen Chathuranga
-          </p>
-          <p>
-            <a href="https://github.com/harindujayakody/topdevs">
-              Source on GitHub
-            </a>
-          </p>
-        </div>
-      </footer>
+      <Footer />
       {latest && (
         <WinnersDialog
           latest={latest}

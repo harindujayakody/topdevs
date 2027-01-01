@@ -27,7 +27,6 @@ const mono = localFont({
   preload: false,
 });
 const site = "https://topdevs.web.app";
-const api = process.env.NEXT_PUBLIC_WORKER_URL || "";
 const title = "Sri Lankan Top Developers: Live GitHub Ranking | TopDevs";
 const description =
   "See Sri Lanka’s top developers on GitHub. TopDevs ranks Sri Lankan developers by commits, pull requests, issues and reviews, in a new race every week.";
@@ -66,16 +65,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       suppressHydrationWarning
     >
       <head>
-        {api &&
-          ["/api/board", "/api/weeks"].map((path) => (
-            <link
-              key={path}
-              rel="preload"
-              as="fetch"
-              crossOrigin="anonymous"
-              href={api + path}
-            />
-          ))}
         <script
           dangerouslySetInnerHTML={{
             __html:

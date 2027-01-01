@@ -78,7 +78,7 @@ export function Board({
     if (next !== columns[0].key || backwards) more?.();
   }
   return (
-    <>
+    <div className="arrive">
       <div className="mb-3 flex items-center justify-end gap-2 lg:hidden">
         <span id="sort" className="text-sm text-muted-foreground">
           Rank by
@@ -178,7 +178,7 @@ export function Board({
                         <Move now={p.rank} was={p.was} />
                       </span>
                     </td>
-                    <td className="py-3">
+                    <td className="py-3 pr-3">
                       <span className="flex min-w-0 items-center gap-2 sm:gap-3">
                         <Avatar p={p} className="max-[359px]:hidden" />
                         <span className="min-w-0">
@@ -193,6 +193,11 @@ export function Board({
                             <span className="w-full md:hidden">
                               <Language name={p.languages?.[0]} />
                             </span>
+                            {reasons && !!p.gained && (
+                              <span className="w-full text-foreground lg:hidden">
+                                <Gains week={p.week} />
+                              </span>
+                            )}
                             {byRank && p.dormant && <DormantTag />}
                           </span>
                         </span>
@@ -261,6 +266,6 @@ export function Board({
           </Button>
         </div>
       )}
-    </>
+    </div>
   );
 }
