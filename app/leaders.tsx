@@ -59,7 +59,7 @@ function Leader({
             >
               {p.name || p.login}
             </button>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-muted-foreground">
+            <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium text-muted-foreground">
               <span className="truncate">@{p.login}</span>
               <Language name={p.languages?.[0]} />
             </p>

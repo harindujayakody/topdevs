@@ -496,8 +496,8 @@ export default function Home() {
                 <PastWinners past={weeks.past} onOpen={openPerson} />
               ) : (
                 <p className="rounded-md border bg-card px-6 py-14 text-center text-muted-foreground">
-                  The first race ends on Sunday at 11:59 PM UTC. Its top 10
-                  appear here once the final count is done.
+                  The first race ends on Sunday at 11:59 PM, Sri Lanka time. Its
+                  top 10 appear here on Monday morning.
                 </p>
               )}
             </TabsContent>
@@ -529,7 +529,7 @@ export default function Home() {
               TopDevs counts public commits, pull requests, issues, stars and
               followers for Sri Lankan developers on GitHub. The overall ranking
               covers the past year. The weekly race starts from zero every
-              Monday at 12:00 AM UTC.
+              Monday at 12:00 AM.
             </p>
             <p>
               Most profiles came from community-submitted lists, so being here

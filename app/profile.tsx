@@ -155,7 +155,7 @@ export function Profile({
             {dormant && <DormantTag />}
           </p>
           {!!who.languages?.length && (
-            <p className="mt-2 flex flex-wrap gap-1.5">
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
               <span className="sr-only">Most used languages: </span>
               {who.languages.map((l) => (
                 <Language key={l} name={l} />

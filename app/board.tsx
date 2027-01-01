@@ -108,12 +108,15 @@ export function Board({
           <table className="w-full table-fixed">
             <thead className="border-b bg-muted text-sm text-muted-foreground">
               <tr>
-                <th className="w-16 py-3 pl-4 text-left font-semibold sm:w-32 sm:pl-6">
+                <th className="w-15 py-3 pl-3 text-left font-semibold sm:w-29 sm:pl-6">
                   Rank
                 </th>
                 <th className="py-3 text-left font-semibold">Developer</th>
+                <th className="hidden w-36 py-3 pr-4 text-left font-semibold md:table-cell">
+                  Language
+                </th>
                 {reasons && (
-                  <th className="hidden w-52 py-3 text-left font-semibold xl:table-cell">
+                  <th className="hidden w-48 py-3 text-left font-semibold xl:table-cell">
                     Earned this week
                   </th>
                 )}
@@ -128,7 +131,7 @@ export function Board({
                           : "descending"
                     }
                     className={cn(
-                      "w-28 pr-4 text-right font-semibold sm:pr-6 lg:w-27",
+                      "w-28 pr-4 text-right font-semibold lg:w-26",
                       key !== c.key && "hidden lg:table-cell",
                     )}
                   >
@@ -159,7 +162,7 @@ export function Board({
                       medal && `metal-row place-${p.rank}`,
                     )}
                   >
-                    <td className="py-3 pl-4 sm:pl-6">
+                    <td className="py-3 pl-3 sm:pl-6">
                       <span className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
                         <span
                           className={cn(
@@ -175,22 +178,27 @@ export function Board({
                       </span>
                     </td>
                     <td className="py-3">
-                      <span className="flex min-w-0 items-center gap-3">
+                      <span className="flex min-w-0 items-center gap-2 sm:gap-3">
                         <Avatar p={p} className="max-[359px]:hidden" />
                         <span className="min-w-0">
                           <button
                             onClick={() => onOpen(p.login)}
-                            className="line-clamp-2 max-w-full text-left leading-snug font-semibold wrap-break-word sm:line-clamp-1 after:absolute after:inset-0"
+                            className="line-clamp-2 max-w-full text-left leading-snug font-semibold wrap-break-word after:absolute after:inset-0"
                           >
                             {p.name || p.login}
                           </button>
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                             <span className="truncate">@{p.login}</span>
-                            <Language name={p.languages?.[0]} />
+                            <span className="w-full md:hidden">
+                              <Language name={p.languages?.[0]} />
+                            </span>
                             {byRank && p.dormant && <DormantTag />}
                           </span>
                         </span>
                       </span>
+                    </td>
+                    <td className="hidden py-3 pr-4 md:table-cell">
+                      <Language name={p.languages?.[0]} />
                     </td>
                     {reasons && (
                       <td className="hidden py-3 pr-4 text-sm xl:table-cell">
@@ -210,7 +218,7 @@ export function Board({
                         <td
                           key={c.key}
                           className={cn(
-                            "pr-4 text-right font-mono tabular-nums sm:pr-6",
+                            "pr-4 text-right font-mono tabular-nums",
                             key === c.key
                               ? "text-lg font-extrabold"
                               : "hidden text-sm text-muted-foreground lg:table-cell",

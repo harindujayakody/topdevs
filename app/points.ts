@@ -22,6 +22,8 @@ export function streaks(days: number[]) {
   return { best, current: days.at(-1) ? run : before };
 }
 
+// Weeks run Monday 00:00 to Sunday 23:59 in Sri Lanka, which is 5 hours 30 minutes ahead of UTC.
+export const SRI_LANKA = 5.5 * 3_600_000;
 // The first weekly race opened partway through its week, on 31 December 2026.
 export const FIRST_WEEK = "2026-12-28";
 export const weekFrom = (week: string) =>

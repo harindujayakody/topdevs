@@ -1,10 +1,10 @@
 import { claim, github, type Env } from "./github";
-import { FIRST_WEEK, weekFrom } from "../app/points";
+import { FIRST_WEEK, SRI_LANKA, weekFrom } from "../app/points";
 
 const DAY = 86_400_000;
-// Weeks run on global time (UTC): Monday 00:00 to Sunday 23:59.
+// The Monday, in Sri Lanka's calendar, of the week that holds `now`.
 export function weekStart(now: number, back = 0) {
-  const day = Math.floor(now / DAY);
+  const day = Math.floor((now + SRI_LANKA) / DAY);
   // 1970-01-01 was a Thursday.
   return new Date((day - ((day + 3) % 7) - back * 7) * DAY)
     .toISOString()
@@ -20,7 +20,9 @@ type Count = { gid: string; commits: number; prs: number; issues: number };
 
 // shortcut: ignored_repos are not excluded here, the caps limit what they can add.
 async function fetchCounts(e: Env, week: string, rows: Row[]) {
-  const end = new Date(Date.parse(week) + 7 * DAY - 1000).toISOString();
+  const sunday = new Date(Date.parse(week) + 6 * DAY)
+    .toISOString()
+    .slice(0, 10);
   const result = await github(
     e,
     `query($from:DateTime!,$to:DateTime!){${rows
@@ -29,7 +31,10 @@ async function fetchCounts(e: Env, week: string, rows: Row[]) {
           `u${i}:user(login:${JSON.stringify(r.login)}){databaseId contributionsCollection(from:$from,to:$to){totalCommitContributions totalPullRequestContributions totalIssueContributions}}`,
       )
       .join(" ")}}`,
-    { from: weekFrom(week) + "T00:00:00Z", to: end },
+    {
+      from: weekFrom(week) + "T00:00:00+05:30",
+      to: sunday + "T23:59:59+05:30",
+    },
   );
   if (
     !result.data ||
@@ -53,9 +58,12 @@ async function fetchCounts(e: Env, week: string, rows: Row[]) {
 }
 
 export async function countWeek(e: Env, now = Date.now()) {
-  if (weekStart(now, 1) >= FIRST_WEEK)
+  // GitHub counts whole days and dates some work by UTC, so its Sunday ends at 05:30 here.
+  // Closing the week after that means nothing falls between two weeks.
+  const ended = weekStart(now - SRI_LANKA, 1);
+  if (ended >= FIRST_WEEK)
     await e.DB.prepare("INSERT OR IGNORE INTO weeks(week) VALUES(?)")
-      .bind(weekStart(now, 1))
+      .bind(ended)
       .run();
   // Finish ended weeks first, newest first, then keep the running week fresh.
   const state = (await e.DB.prepare(
