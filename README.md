@@ -28,8 +28,8 @@
 <table>
   <tr>
     <td width="44%"><img src="brand/screenshots/profile.png" alt="Developer profile with a year of contributions, points, streaks and top starred projects"></td>
+    <td width="28%"><img src="brand/screenshots/phone-week.png" alt="This week's ranking of Sri Lankan developers on a phone"></td>
     <td width="28%"><img src="brand/screenshots/phone-streaks.png" alt="Streaks list on a phone"></td>
-    <td width="28%"><img src="brand/screenshots/phone-all-time.png" alt="All-time top 100 on a phone"></td>
   </tr>
 </table>
 
