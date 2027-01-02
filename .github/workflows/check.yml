@@ -1,0 +1,24 @@
+name: Check
+# Never pull_request_target: a fork's code must run without this repo's permissions.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The build writes the types that the type check needs.
+      - run: npm run build
+      - run: npm test
