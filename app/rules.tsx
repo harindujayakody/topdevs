@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { number, RULES, STREAK_STEP } from "./points";
+import { BONUS, number, RULES, STREAK_STEP } from "./points";
 import { OPT_OUT } from "./views";
 
 const most = Math.max(...RULES.map((r) => r.each));
@@ -54,8 +54,8 @@ export function Factors({ className }: { className?: string }) {
               <span className="text-sm text-muted-foreground">
                 {r.max ? (
                   <>
-                    first <span className="font-mono">{number(r.max)}</span>{" "}
-                    each week count
+                    for the first{" "}
+                    <span className="font-mono">{number(r.max)}</span> a week
                   </>
                 ) : r.key === "streak" ? (
                   "more each day in a row"
@@ -96,6 +96,18 @@ export function Factors({ className }: { className?: string }) {
           </div>
         </li>
       ))}
+      <li className="grid grid-cols-[3.5rem_1fr] items-center gap-x-4">
+        <span className="font-mono text-4xl font-extrabold tracking-tighter text-(--bonus)">
+          +1
+        </span>
+        <p className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <span className="font-semibold">Bonus</span>
+          <span className="text-sm text-muted-foreground">
+            for every <span className="font-mono">{BONUS.every}</span> past a
+            limit, up to <span className="font-mono">{BONUS.max}</span> points
+          </span>
+        </p>
+      </li>
     </ul>
   );
 }
@@ -110,7 +122,8 @@ export function Rules() {
           Everyone starts from zero each Monday. Your week’s commits, pull
           requests, issues, code reviews and daily streaks earn points, and the
           most points lead. Weekly limits stop automated work from deciding the
-          ranking.{" "}
+          ranking, and work past them earns a small bonus. The issue limit and
+          the bonus start on 4 January 2027.{" "}
           <a
             className="text-foreground underline underline-offset-4"
             href="/ranking-factors"

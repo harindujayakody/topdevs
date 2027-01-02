@@ -3,7 +3,7 @@
 export const RULES = [
   { key: "commits", label: "Commits", each: 3, max: 200 },
   { key: "prs", label: "Pull requests", each: 5, max: 50 },
-  { key: "issues", label: "Issues", each: 2, max: null },
+  { key: "issues", label: "Issues", each: 2, max: 50 },
   { key: "reviews", label: "Code reviews", each: 3, max: 50 },
   // Already in points: see streakPoints.
   { key: "streak", label: "Daily streak", each: 1, max: null },
@@ -11,10 +11,29 @@ export const RULES = [
 
 // Each day in a row earns this much more than the day before, starting again every Monday.
 export const STREAK_STEP = 5;
-// The first week whose streaks earn points.
-export const STREAK_WEEK = "2027-01-04";
+// Work past the limits earns 1 point for every 10, up to 50 a week.
+export const BONUS = { every: 10, max: 50 };
+// The first week with streak points, the issue limit and the bonus.
+export const RULES_WEEK = "2027-01-04";
+export const limit = (r: (typeof RULES)[number], week: string) =>
+  r.key === "issues" && week < RULES_WEEK ? null : r.max;
+export type Work = Record<(typeof RULES)[number]["key"], number>;
+export function score(week: string, work: Work) {
+  let points = 0;
+  let extra = 0;
+  for (const r of RULES) {
+    const n = Math.min(work[r.key], limit(r, week) ?? Infinity);
+    points += n * r.each;
+    extra += work[r.key] - n;
+  }
+  const bonus =
+    week < RULES_WEEK
+      ? 0
+      : Math.min(Math.floor(extra / BONUS.every), BONUS.max);
+  return { points: points + bonus, bonus };
+}
 export function streakPoints(week: string, days: number[]) {
-  if (week < STREAK_WEEK) return 0;
+  if (week < RULES_WEEK) return 0;
   let run = 0;
   let points = 0;
   for (const n of days) {

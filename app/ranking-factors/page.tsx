@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
 import { BottomBar, Drawer } from "../drawer";
 import { Brand, Footer, StarLink } from "../frame";
-import { number, RULES } from "../points";
+import { BONUS, number, RULES, RULES_WEEK, score, type Work } from "../points";
 import { Factors } from "../rules";
 import Theme from "../theme";
 
@@ -31,7 +31,8 @@ const counted: Record<(typeof RULES)[number]["key"], string> = {
   commits:
     "Commits to the main branch of a public repository. Commits in forks don’t count.",
   prs: "Pull requests you open in public repositories, merged or not.",
-  issues: "Issues you open in public repositories.",
+  issues:
+    "Issues you open in public repositories. The limit of 50 a week starts on Monday 4 January 2027.",
   reviews: "Reviews you submit on pull requests in public repositories.",
   streak:
     "Days in a row with a contribution on your public GitHub calendar. The first day earns 5, the next 10, up to 35 on day seven, so a full week is worth 140. Miss a day and you start again from 5, as everyone does each Monday. Counts from Monday 4 January 2027.",
@@ -51,10 +52,18 @@ const week = [
 ];
 // An invented person's week, in the order of RULES.
 const example = [240, 12, 4, 6, 140];
-const earned = RULES.map(
-  (r, i) => Math.min(example[i], r.max ?? Infinity) * r.each,
+const { points: total, bonus } = score(
+  RULES_WEEK,
+  Object.fromEntries(RULES.map((r, i) => [r.key, example[i]])) as Work,
 );
-const total = earned.reduce((a, b) => a + b);
+const earned = [
+  ...RULES.map((r, i) => ({
+    key: r.key,
+    label: r.label,
+    points: Math.min(example[i], r.max ?? Infinity) * r.each,
+  })),
+  { key: "bonus", label: "Bonus", points: bonus },
+];
 
 export default function RankingFactors() {
   return (
@@ -98,6 +107,14 @@ export default function RankingFactors() {
                   <dd className="text-muted-foreground">{counted[r.key]}</dd>
                 </div>
               ))}
+              <div>
+                <dt className="font-semibold">Bonus</dt>
+                <dd className="text-muted-foreground">
+                  Commits, pull requests, issues and reviews past their limits
+                  are added together. Every {BONUS.every} earn 1 point, up to{" "}
+                  {BONUS.max} points a week. Counts from Monday 4 January 2027.
+                </dd>
+              </div>
             </dl>
           </div>
           <div className="lg:pt-17">
@@ -126,20 +143,21 @@ export default function RankingFactors() {
             <p className="mt-6 max-w-prose text-muted-foreground">
               A developer makes {example[0]} commits, opens {example[1]} pull
               requests and {example[2]} issues, submits {example[3]} reviews and
-              is active all seven days. Only the first {RULES[0].max} commits
-              count.
+              is active all seven days. The first {RULES[0].max} commits earn
+              full points, and the other {example[0] - RULES[0].max} add a bonus
+              of {bonus}.
             </p>
             <div aria-hidden className="mt-6 flex h-8 gap-0.5">
-              {RULES.map((r, i) => (
+              {earned.map((r) => (
                 <span
                   key={r.key}
                   className="min-w-1 rounded-sm"
-                  style={{ flexGrow: earned[i], background: `var(--${r.key})` }}
+                  style={{ flexGrow: r.points, background: `var(--${r.key})` }}
                 />
               ))}
             </div>
             <dl className="mt-4 divide-y">
-              {RULES.map((r, i) => (
+              {earned.map((r) => (
                 <div key={r.key} className="flex items-center gap-3 py-2">
                   <dt className="flex flex-1 items-center gap-2.5">
                     <span
@@ -149,7 +167,7 @@ export default function RankingFactors() {
                     />
                     {r.label}
                   </dt>
-                  <dd className="font-mono font-bold">{number(earned[i])}</dd>
+                  <dd className="font-mono font-bold">{number(r.points)}</dd>
                 </div>
               ))}
               <div className="flex justify-between py-3 text-lg">
