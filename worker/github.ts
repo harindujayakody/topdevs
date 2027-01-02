@@ -28,7 +28,7 @@ export async function claim(e: Env, id: string): Promise<string> {
     e.DB.prepare(
       "UPDATE developers SET login=?||gid,attempted=0 WHERE login=? AND gid<>?",
     ).bind(placeholder, login, id),
-    e.DB.prepare("UPDATE developers SET login=? WHERE gid=?").bind(login, id),
+    e.DB.prepare("UPDATE developers SET login=?1 WHERE gid=?2 AND login<>?1").bind(login, id),
   ]);
   return login;
 }
