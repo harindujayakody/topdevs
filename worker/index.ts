@@ -4,7 +4,8 @@ import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./schema";
 import query from "./query";
 import { claim, github, type Env } from "./github";
-import { board, dormant, everyone, llms, person, projects, records } from "./lists";
+import { board, dormant, everyone, join, llms, person, projects, records } from "./lists";
+import { expire, saved, text, type Source } from "./saved";
 import { countOne, countWeek, weeks } from "./weeks";
 import { streaks } from "../app/points";
 import ignored from "../data/ignored_repos.json";
@@ -12,6 +13,24 @@ import ignored from "../data/ignored_repos.json";
 const WEEK_CRON = "*/1 * * * *";
 const SITE = "https://topdevs.web.app";
 const REPO = "harindujayakody/topdevs";
+// How often each list is rebuilt, and how long a browser may keep it, in seconds.
+// D1's free plan reads 5 million rows a day, and nothing loads after that. Rebuilding all of these on time reads about 3.3 million
+// with everyone loaded, whatever the traffic. That is also why joining does not rebuild them. Measure before shortening any.
+type List = {
+  ttl: number;
+  fresh: number;
+  parts?: boolean;
+  build: (e: Env, ready: boolean) => Source | Promise<Source>;
+};
+const LISTS: Record<string, List> = {
+  "/api/board": { ttl: 1200, fresh: 60, build: async (e, ready) => text(await board(e, ready)) },
+  "/api/weeks": { ttl: 900, fresh: 60, build: async (e) => text(JSON.stringify(await weeks(e))) },
+  "/api/board/all": { ttl: 1800, fresh: 300, parts: true, build: () => everyone() },
+  "/api/board/dormant": { ttl: 3600, fresh: 300, parts: true, build: dormant },
+  "/api/projects": { ttl: 3600, fresh: 300, build: async (e) => text(await projects(e)) },
+  "/api/records": { ttl: 21600, fresh: 300, build: async (e) => text(await records(e)) },
+  "/api/llms.txt": { ttl: 1800, fresh: 300, build: async (e) => text(await llms(e)) },
+};
 const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 function auth(e: Env) {
@@ -197,13 +216,15 @@ async function enroll(e: Env, userId: string) {
     await counted;
   }
 }
-const purge = (ctx: ExecutionContext) =>
-  ctx.cache?.purge({
+const purge = async (e: Env, ctx: ExecutionContext) => {
+  await expire(e);
+  await ctx.cache?.purge({
     pathPrefixes: ["/api/board", "/api/weeks", "/api/records", "/api/projects", "/api/person", "/api/llms.txt"],
   });
+};
 // Removes whoever opened the issue. GitHub vouches for the author, so nobody can remove someone else,
 // and a closed issue cannot be replayed after they come back.
-async function optOut(e: Env, issue: string) {
+async function optOut(e: Env, ctx: ExecutionContext, issue: string) {
   const res = await fetch(
     `https://api.github.com/repos/${REPO}/issues/${issue}`,
     {
@@ -222,7 +243,7 @@ async function optOut(e: Env, issue: string) {
   )
     return false;
   const id = String(found.user.id);
-  await e.DB.batch([
+  const [, removed] = await e.DB.batch([
     e.DB.prepare("INSERT OR IGNORE INTO optouts(gid) VALUES(?)").bind(id),
     e.DB.prepare(
       "DELETE FROM developers WHERE gid=? OR (gid IS NULL AND login=?)",
@@ -233,6 +254,8 @@ async function optOut(e: Env, issue: string) {
       "DELETE FROM user WHERE id IN (SELECT userId FROM account WHERE providerId='github' AND accountId=?)",
     ).bind(id),
   ]);
+  // Asking again while the issue is open must not rebuild every list again.
+  if (removed.meta.changes) await purge(e, ctx);
   return true;
 }
 export default {
@@ -245,27 +268,25 @@ export default {
       e.GITHUB_CLIENT_SECRET &&
       e.GITHUB_TOKEN
     );
-    if (path === "/api/board") return open(await board(e, ready), 900, 60);
-    if (path === "/api/board/all")
-      return open(await everyone(e), 900, 300);
-    if (path === "/api/board/dormant")
-      return open(await dormant(e), 3600, 300);
-    if (path === "/api/records") return open(await records(e), 1800, 300);
-    if (path === "/api/projects") return open(await projects(e), 1800, 300);
-    if (path === "/api/weeks")
-      return open(JSON.stringify(await weeks(e)), 300, 60);
-    if (path === "/api/llms.txt") {
-      const response = open(await llms(e), 900, 300);
-      response.headers.set("Content-Type", "text/plain; charset=utf-8");
+    const list = Object.hasOwn(LISTS, path) && LISTS[path];
+    if (list) {
+      const copy = await saved(e, path, list.ttl, () => list.build(e, ready));
+      if (!copy) return json({ error: "Still loading, try again" }, 503);
+      const response = open(
+        list.parts ? join(copy.parts) : copy.parts.join(""),
+        copy.left || 5,
+        Math.min(copy.left, 300, list.fresh),
+      );
+      if (path.endsWith(".txt"))
+        response.headers.set("Content-Type", "text/plain; charset=utf-8");
       return response;
     }
     if (path === "/api/opt-out" && req.method === "POST") {
       const key = "out" + (req.headers.get("cf-connecting-ip") || "local");
       if (!(await e.JOIN_LIMIT.limit({ key })).success) return json({}, 429);
       const issue = searchParams.get("issue") || "";
-      if (!/^\d{1,9}$/.test(issue) || !(await optOut(e, issue)))
+      if (!/^\d{1,9}$/.test(issue) || !(await optOut(e, ctx, issue)))
         return json({ error: "Not an open opt-out issue" }, 400);
-      await purge(ctx);
       return json({ removed: true });
     }
     if (path.startsWith("/api/person/")) {
@@ -317,7 +338,6 @@ export default {
       let result = "/?error=join";
       try {
         result = "/?joined=" + (await enroll(e, s.user.id));
-        await purge(ctx);
       } catch (error) {
         console.error(error);
       }

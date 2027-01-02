@@ -36,8 +36,13 @@ const env = {
 };
 let purges = 0;
 const ctx = { cache: { purge: async () => void purges++ } };
-const call = (path, init) =>
+const hit = (path, init) =>
   worker.fetch(new Request(SELF + path, init), env, ctx);
+// Lists are saved for a while, so start each call without a copy.
+const call = async (path, init) => {
+  await DB.prepare("DELETE FROM saved").run();
+  return hit(path, init);
+};
 
 const project = (name, stargazerCount) => ({ name, stargazerCount, description: null, primaryLanguage: { name: "Go" } });
 const starred = { renamed: [project("big", 50), project("small", 10), project("tiny", 9)], moved: [project("middle", 30)] };
@@ -210,7 +215,7 @@ async function signIn(origin) {
 }
 
 try {
-  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks", "0009_streaks", "0010_fresh_start", "0011_reviews", "0012_streak_points", "0013_projects", "0014_opt_out"])
+  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks", "0009_streaks", "0010_fresh_start", "0011_reviews", "0012_streak_points", "0013_projects", "0014_opt_out", "0015_saved_lists"])
     for (const sql of fs
       .readFileSync(`migrations/${f}.sql`, "utf8")
       .split(/;\s*$/m)
@@ -226,7 +231,7 @@ try {
   let board = await call("/api/board");
   assert.equal(
     board.headers.get("cloudflare-cdn-cache-control"),
-    "public, max-age=900",
+    "public, max-age=1200",
   );
   assert.match(board.headers.get("cache-control"), /^public, max-age=60/);
   assert.deepEqual(
@@ -304,7 +309,8 @@ try {
   await DB.prepare("DELETE FROM weekly").run();
   work = {};
   asked = [];
-  assert.equal(purges, 2);
+  // Joining doesn't rebuild the lists, or a busy day would use up the database's allowance.
+  assert.equal(purges, 0);
 
   // Weeks turn over at midnight on Monday in Sri Lanka.
   const turn = Date.parse("2027-01-11T00:00:00+05:30");
@@ -456,6 +462,41 @@ try {
   assert.equal((await kept()).listed, 0);
   assert.equal(await signIn(SITE), SITE + "/?joined=1&as=joiner");
   assert.equal((await kept()).listed, 1);
+
+  // However many people ask, and whatever they add to the address, a list is built once.
+  await DB.prepare("DELETE FROM saved").run();
+  const real = DB.batch.bind(DB);
+  let builds = 0;
+  const counting = new Proxy(DB, {
+    get: (db, key) => key === "batch" ? (all) => (builds++, real(all)) : typeof db[key] === "function" ? db[key].bind(db) : db[key],
+  });
+  env.DB = counting;
+  const first = await (await hit("/api/board/all")).text();
+  assert.equal(JSON.parse(first).people.length > 1, true);
+  for (const extra of ["", "?a=1", "?b=2"])
+    assert.equal(await (await hit("/api/board/all" + extra)).text(), first);
+  assert.equal(builds, 1);
+  // While one request rebuilds, the others get the last copy and may not keep it.
+  const age = (sql) => DB.prepare(sql).run();
+  await age("UPDATE saved SET at=0");
+  const answers = await Promise.all([1, 2, 3].map(() => hit("/api/board/all")));
+  assert.deepEqual(answers.map((r) => r.status), [200, 200, 200]);
+  assert.equal(builds, 2);
+  // A failed build keeps the last copy and waits a minute before trying again.
+  await age("UPDATE saved SET at=0");
+  const quiet = console.error;
+  console.error = () => {};
+  env.DB = new Proxy(DB, {
+    get: (db, key) => key === "batch" ? () => (builds++, Promise.reject(Error("down"))) : typeof db[key] === "function" ? db[key].bind(db) : db[key],
+  });
+  for (let i = 0; i < 2; i++) {
+    const stale = await hit("/api/board/all");
+    assert.equal(stale.headers.get("cache-control"), "no-store");
+    assert.equal(await stale.text(), first);
+  }
+  console.error = quiet;
+  env.DB = DB;
+  assert.equal(builds, 3);
 
   const evil = { method: "POST", headers: { origin: "https://evil.test" } };
   assert.equal((await call("/api/join", evil)).status, 403);

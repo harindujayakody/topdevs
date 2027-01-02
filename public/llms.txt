@@ -26,7 +26,7 @@
 
 ## Data
 
-JSON, no key needed. Please cache it: the lists change every 5 to 30 minutes.
+JSON, no key needed. Please cache it: the busiest lists are rebuilt every 15 to 30 minutes.
 
 - [This week's top 100](https://topdevs.infiax.workers.dev/api/board): names, handles, languages, points and places
 - [Weekly race and past winners](https://topdevs.infiax.workers.dev/api/weeks)

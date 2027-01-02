@@ -195,7 +195,9 @@ export default function Home() {
       ? "GitHub sign-in failed. Please try again."
       : joined
         ? "Welcome! Your " +
-          (joined === "pending" ? "stats are queued." : "profile is listed.")
+          (joined === "pending"
+            ? "stats are queued."
+            : "profile will show within 30 minutes.")
         : "";
     if (note) {
       say(note);

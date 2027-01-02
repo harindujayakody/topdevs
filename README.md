@@ -120,20 +120,20 @@ Sign-in stays off until all five are set.
 
 ## How it works
 
-The Worker reads rankings from D1 and refreshes them with two jobs, both running every minute. One fetches two profiles, pending people first. The other counts weekly activity in groups of up to 40, starting with finished weeks. Active profiles refresh at most once a day and dormant ones once a week. A full pass over 6,400 profiles takes about 54 hours. Signing in updates that person's profile and points at once.
+The Worker reads rankings from D1 and refreshes them with three jobs, all running every minute. Two fetch two profiles each, pending people first. The third counts weekly activity in groups of up to 40, starting with finished weeks. Active profiles refresh at most once a day and dormant ones once a week. A full pass over 6,400 profiles takes about 27 hours. Signing in updates that person's profile and points at once.
 
-| Public endpoint | Returns | Cached for |
+| Public endpoint | Returns | Rebuilt every |
 |---|---|---|
-| `/api/board` | This week's top 100 and the totals | 15 minutes |
-| `/api/board/all` | Everyone active or pending, loaded for search, filters and "Show more" | 15 minutes |
-| `/api/projects` | The 100 most starred projects | 30 minutes |
+| `/api/board` | This week's top 100 and the totals | 20 minutes |
+| `/api/board/all` | Everyone active or pending, loaded for search, filters and "Show more" | 30 minutes |
+| `/api/projects` | The 100 most starred projects | 1 hour |
 | `/api/board/dormant` | Dormant people | 1 hour |
-| `/api/records` | The top 100 for each all-time total and streak | 30 minutes |
-| `/api/weeks` | The live week and up to four finished weeks | 5 minutes |
-| `/api/llms.txt` | [llms.txt](https://topdevs.web.app/llms.txt) plus this week's top 10 and recent winners | 15 minutes |
+| `/api/records` | The top 100 for each all-time total and streak | 6 hours |
+| `/api/weeks` | The live week and up to four finished weeks | 15 minutes |
+| `/api/llms.txt` | [llms.txt](https://topdevs.web.app/llms.txt) plus this week's top 10 and recent winners | 30 minutes |
 | `/api/person/<login>` | One person's contributions and lifetime totals | 6 hours |
 
-Those times are for Cloudflare's shared copy. Browsers also keep each list for 1 to 5 minutes and a person for an hour, then show the old copy while fetching a new one. Joining clears the shared lists.
+Each list is saved in D1 and rebuilt at most that often, whatever the traffic, because D1's free plan reads 5 million rows a day and then stops. A person's page is cached by Cloudflare instead. Browsers also keep each list for up to 5 minutes and a person for an hour. Someone who joins shows up at the next rebuild, and opting out marks every list for rebuilding straight away.
 
 Joining goes through GitHub and back to the site, and the session ends once the person is listed. We store their GitHub ID and email for sign-in, and the public endpoints never return the email.
 
