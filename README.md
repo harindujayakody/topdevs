@@ -155,6 +155,10 @@ Run the migrations before deploying the Worker, because its queries need the new
 
 Logos, icons and brand colours are in [`brand/`](brand/README.md).
 
+## Articles
+
+[Sri Lankan Developer Rankings: the TopDevs leaderboard](https://harindujayakody.com/blog/sri-lankan-developer-rankings-topdevs/) explains how and why TopDevs was built. It is also on [dev.to](https://dev.to/harindujayakody/sri-lankan-developer-rankings-i-built-a-weekly-github-leaderboard-on-free-tiers-1bng) and [Medium](https://harindujayakody.medium.com/sri-lankan-developer-rankings-i-built-a-weekly-github-leaderboard-0365c8665843).
+
 ## Contributing
 
 Fork the repository, make your change and open a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, checks and what we can accept. Report security problems [privately](SECURITY.md).
