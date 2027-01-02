@@ -17,10 +17,10 @@ const LISTED = `d.login NOT LIKE '${placeholder}%' AND ${DORMANT} NOT 1`;
 function ranking(now: number) {
   const week = weekStart(now);
   const last = weekStart(now, 1);
-  const people = (place: string, was: string, from: string) => ({
+  const people = (place: string, was: string, from: string, more = "") => ({
     person: `json_object(${PERSON},'points',coalesce(t.points,0),${RULES.map(({ key }) => `'${key}',coalesce(t.${key},0)`).join()},
 'counted',json(iif(t.gid IS NULL,'${ZEROS}',json_array(${RULES.map((r) => counted(r, week)).join()}))),'gained',iif(t.day='${today(now)}',max(t.points-t.start,0),0),
-'race',json_array(coalesce(t.points,0),coalesce(l.points,0)),'rank',${place},'was',${was})`,
+'race',json_array(coalesce(t.points,0),coalesce(l.points,0)),'rank',${place},'was',${was}${more})`,
     from: `FROM ${from} LEFT JOIN weekly t ON t.week='${week}' AND t.gid=d.gid LEFT JOIN weekly l ON l.week='${last}' AND l.gid=d.gid WHERE ${LISTED}`,
   });
   const rest = people("0", "NULL", "developers d");
@@ -35,6 +35,7 @@ FROM weekly w CROSS JOIN developers d ON d.gid=w.gid WHERE w.week IN ('${week}',
       "p.place",
       "iif(p.place,nullif(p.was,0),NULL)",
       "p CROSS JOIN developers d ON d.gid=p.gid",
+      `,'today',iif(t.day='${today(now)}' AND t.began IS NOT NULL,json_array(${["commits", "prs", "issues", "reviews"].map((key, i) => `max(t.${key}-(t.began->>${i}),0)`).join()}),NULL)`,
     ),
     rest,
   };
@@ -69,6 +70,16 @@ export const dormant = (): Source => ({
   sql: `SELECT 1+d.rowid/1000 part,group_concat(json_object(${PERSON},'rank',0,'dormant',json('true'),'commits',${field("commits_this_year")},'prs',${field("prs_this_year")},'stars',${field("total_stars")},'followers',${field("followers")})) body
 FROM developers d WHERE d.login NOT LIKE '${placeholder}%' AND ${DORMANT} 1 GROUP BY 1`,
 });
+
+// Whoever joined with GitHub in the last 30 days, newest first. The page adds their place and points from the full list.
+export async function members(e: Env, now = Date.now()) {
+  const part = await e.DB.prepare(
+    `SELECT group_concat(person) part FROM (SELECT json_object(${PERSON},'dormant',json(iif(${DORMANT} 1,'true','false')),'joined',a.createdAt) person FROM account a JOIN developers d ON d.gid=a.accountId WHERE a.providerId='github' AND d.source='joined' AND a.createdAt>? ORDER BY a.createdAt DESC LIMIT 100)`,
+  )
+    .bind(now - 30 * 864e5)
+    .first<string>("part");
+  return join(part ? [part] : []);
+}
 
 // Equal numbers go to whoever has more lifetime commits, here and through the row order.
 // Everyone in the top 100 of at least one lifetime total or streak, dormant people included.

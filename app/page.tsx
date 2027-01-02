@@ -26,6 +26,7 @@ import {
   get,
   number,
   useList,
+  WORK,
   type Column,
   type Entry,
   type Front,
@@ -60,6 +61,13 @@ const points = pick("Points", "points", "points");
 const yearly = [commits, prs, stars, followers];
 const weekly = [points, commits, prs, issues, reviews];
 const allTime = [commits, prs, issues, stars, followers];
+const joined: Column = { label: "Joined", key: "joined", date: true };
+// What the ranking can be narrowed to, and its heading on phones.
+const spans = [
+  ["week", "This week", views[0][1]],
+  ["today", "Today", "Today’s best"],
+  ["new", "New members", "New members"],
+] as const;
 const streak = [
   pick("Best", "best", "days in a row"),
   pick("Current", "current", "days and counting"),
@@ -164,6 +172,7 @@ export default function Home() {
   const [view, go] = useState<string>("week");
   const [search, find] = useState("");
   const [language, choose] = useState(ANY);
+  const [span, narrow] = useState<(typeof spans)[number][0]>("week");
   const [whole, want] = useState(false);
   const [modal, show] = useState("");
   // Who joined from this browser. Only a label: it gives no access to anything.
@@ -252,9 +261,15 @@ export default function Home() {
   const inFront = front?.people.find((p) => p.login === login);
   const [all, retryAll] = useList(
     "/api/board/all",
-    done && ((view === "week" && (whole || filtered)) || (!!login && !inFront)),
+    done &&
+      ((view === "week" && (whole || filtered || span !== "week")) ||
+        (!!login && !inFront)),
   );
   const inAll = Array.isArray(all) && all.find((p) => p.login === login);
+  const [members, retryMembers] = useList(
+    "/api/board/new",
+    done && view === "week" && span === "new",
+  );
   const [dormant, retryDormant] = useList(
     "/api/board/dormant",
     done && (view === "dormant" || (!!login && !!all && !inFront && !inAll)),
@@ -267,6 +282,33 @@ export default function Home() {
     "/api/projects",
     done && view === "projects",
   );
+  const todays = useMemo(
+    () =>
+      Array.isArray(all)
+        ? all
+            .filter((p) => p.gained)
+            .sort((a, b) => b.gained! - a.gained!)
+            .map((p, i) => ({
+              ...p,
+              rank: i + 1,
+              points: p.gained,
+              ...Object.fromEntries(WORK.map((key, i) => [key, p.today?.[i]])),
+              // Only today's work belongs here.
+              streak: undefined,
+              gained: 0,
+              today: null,
+              was: null,
+              race: undefined,
+            }))
+        : all,
+    [all],
+  );
+  const newest = useMemo(() => {
+    if (!Array.isArray(members) || !Array.isArray(all))
+      return members === "failed" ? members : all === "failed" ? all : null;
+    const listed = new Map(all.map((p) => [p.login, p]));
+    return members.map((p) => ({ ...p, ...listed.get(p.login) }));
+  }, [members, all]);
   const person = (inFront ||
     inAll ||
     (Array.isArray(dormant) && dormant.find((p) => p.login === login)) ||
@@ -278,14 +320,19 @@ export default function Home() {
       ...(weeks?.past.flatMap((w) => w.people) || []),
       ...(Array.isArray(records) ? records : []),
       ...(Array.isArray(projects) ? projects : []),
+      ...(Array.isArray(members) ? members : []),
     ].find((p) => p.login === login);
 
   const source =
     view === "dormant"
       ? dormant
-      : all === "failed"
-        ? all
-        : (all ?? (filtered ? null : (front?.people ?? null)));
+      : span === "today"
+        ? todays
+        : span === "new"
+          ? newest
+          : all === "failed"
+            ? all
+            : (all ?? (filtered ? null : (front?.people ?? null)));
   const shown = useMemo(
     () =>
       Array.isArray(source)
@@ -301,7 +348,29 @@ export default function Home() {
   const openPerson = (login: string) => open("@" + login);
 
   const tools = (
-    <div className="mb-3 flex gap-2">
+    <div className="mb-3 flex flex-wrap gap-2">
+      {view === "week" && (
+        <div
+          role="group"
+          aria-label="Show"
+          className="flex h-10 gap-0.5 rounded-md border bg-muted p-0.75 max-md:w-full"
+        >
+          {spans.map(([key, label]) => (
+            <button
+              key={key}
+              aria-pressed={span === key}
+              onClick={() => narrow(key)}
+              className={cn(
+                "rounded-sm px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground max-md:flex-auto",
+                span === key &&
+                  "bg-background font-semibold text-foreground shadow-sm",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="relative min-w-0 flex-1">
         <Search
           aria-hidden
@@ -337,20 +406,43 @@ export default function Home() {
     <>
       {tools}
       {source === "failed" ? (
-        <Failed retry={view === "dormant" ? retryDormant : retryAll} />
+        <Failed
+          retry={() => {
+            if (view === "dormant") return retryDormant();
+            if (all === "failed") retryAll();
+            if (members === "failed") retryMembers();
+          }}
+        />
       ) : !source ? (
-        <Loading leaders={view === "week"} />
+        <Loading leaders={view === "week" && span !== "new"} />
       ) : (
         <Board
-          key={view}
-          title={view === "week" ? views[0][1] : undefined}
+          key={view + span}
+          title={
+            view === "week"
+              ? spans.find(([key]) => key === span)![2]
+              : undefined
+          }
           rows={shown}
-          columns={view === "dormant" ? yearly : weekly}
-          leaders={view === "week" && !filtered}
-          reasons={view === "week"}
+          columns={
+            view === "dormant"
+              ? yearly
+              : span === "new"
+                ? [joined, ...weekly.slice(0, 4)]
+                : weekly
+          }
+          leaders={view === "week" && span !== "new" && !filtered}
+          tags={view === "week"}
+          reasons={
+            view !== "week"
+              ? undefined
+              : span === "today"
+                ? "Earned today"
+                : "Earned this week"
+          }
           filter={text + language}
           more={
-            view === "week" && !all && front!.total > 100
+            view === "week" && span === "week" && !all && front!.total > 100
               ? () => want(true)
               : undefined
           }
@@ -358,18 +450,24 @@ export default function Home() {
           empty={
             <>
               <p>
-                No {view === "dormant" ? "dormant" : "active"} developers match.
+                {filtered || view === "dormant" || span === "week"
+                  ? `No ${view === "dormant" ? "dormant" : "active"} developers match.`
+                  : span === "today"
+                    ? "Nobody has earned points yet today."
+                    : "Nobody has joined in the last 30 days."}
               </p>
-              <Button
-                variant="outline"
-                className="mt-4"
-                onClick={() => {
-                  find("");
-                  choose(ANY);
-                }}
-              >
-                Clear filters
-              </Button>
+              {filtered && (
+                <Button
+                  variant="outline"
+                  className="mt-4"
+                  onClick={() => {
+                    find("");
+                    choose(ANY);
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )}
             </>
           }
         />

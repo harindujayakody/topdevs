@@ -115,11 +115,12 @@ const work = [
   ["streak", "streak points", Flame],
 ] as const;
 // What earned a week's points.
-export function Gains({ p }: { p: Entry }) {
+export function Gains({ p, className }: { p: Entry; className?: string }) {
+  if (work.every(([key]) => read(p, key) == null)) return null;
   if (!work.some(([key]) => read(p, key)))
     return <span className="text-muted-foreground">No activity yet</span>;
   return (
-    <span className="inline-flex flex-wrap gap-x-3 gap-y-1">
+    <span className={cn("inline-flex flex-wrap gap-x-3 gap-y-1", className)}>
       {work.map(
         ([key, label, Icon]) =>
           !!read(p, key) && (

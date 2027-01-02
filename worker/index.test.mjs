@@ -215,7 +215,7 @@ async function signIn(origin) {
 }
 
 try {
-  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks", "0009_streaks", "0010_fresh_start", "0011_reviews", "0012_streak_points", "0013_projects", "0014_opt_out", "0015_saved_lists"])
+  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks", "0009_streaks", "0010_fresh_start", "0011_reviews", "0012_streak_points", "0013_projects", "0014_opt_out", "0015_saved_lists", "0016_daily_changes"])
     for (const sql of fs
       .readFileSync(`migrations/${f}.sql`, "utf8")
       .split(/;\s*$/m)
@@ -298,6 +298,12 @@ try {
   assert.equal(await signIn(SITE), SITE + "/?joined=1&as=joiner");
   // Their points count at once, and a failed count does not stop them joining.
   const scored = () => DB.prepare("SELECT gid,points FROM weekly").all();
+  // Work from before joining is not today's.
+  assert.equal(await DB.prepare("SELECT points-start n FROM weekly").first("n"), 0);
+  const recent = async (days) =>
+    JSON.parse(await lists.members(env, Date.now() + days * 864e5)).people.map((p) => [p.login, p.joined > 0]);
+  assert.deepEqual(await recent(0), [["joiner", true]]);
+  assert.deepEqual(await recent(31), []);
   assert.deepEqual((await scored()).results, [{ gid: "3", points: 11 }]);
   broken = true;
   const shown = console.error;
@@ -395,6 +401,11 @@ try {
   work[3] = [30, 0, 0];
   await count(closed + 864e5 + 1000);
   assert.deepEqual(await gained(), { points: 90, start: 30, day: "2027-01-12" });
+  // The same for each kind of work, and nothing once the day is over.
+  const grown = async (now) =>
+    JSON.parse(await lists.board(env, true, now)).people.find((p) => p.login === "joiner").today;
+  assert.deepEqual(await grown(closed + 864e5 + 1000), [20, 0, 0, 0]);
+  assert.equal(await grown(closed + 2 * 864e5), null);
   await DB.prepare("DELETE FROM weekly WHERE week='2027-01-11'").run();
   await DB.prepare("UPDATE weeks SET after=0 WHERE week='live'").run();
 

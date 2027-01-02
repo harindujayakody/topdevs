@@ -74,22 +74,23 @@ async function fetchCounts(e: Env, week: string, rows: Row[]) {
 // The date in Sri Lanka.
 export const today = (now: number) =>
   new Date(now + SRI_LANKA).toISOString().slice(0, 10);
-// `start` is the points someone had when `day` began, so a list can show what they gained today.
+// `start` is the points someone had when `day` began, and `began` their work, so a list can show what they gained today.
+// With `late`, a first count holds earlier days too, so none of it is taken for today's.
 // shortcut: work from just before midnight counts as today's if it is first seen after, as everyone is counted about every 1.5 hours.
-const save = (e: Env, week: string, counts: Count[], now: number) =>
+const save = (e: Env, week: string, counts: Count[], now: number, late = false) =>
   e.DB.prepare(
-    `INSERT INTO weekly(week,gid,commits,prs,issues,reviews,streak,points,day)
-SELECT ?1,gid,commits,prs,issues,reviews,streak,points,?3 FROM (SELECT value->>'gid' gid,value->>'commits' commits,value->>'prs' prs,value->>'issues' issues,value->>'reviews' reviews,value->>'streak' streak,value->>'points' points FROM json_each(?2)) WHERE points>0
-ON CONFLICT(week,gid) DO UPDATE SET start=iif(day IS excluded.day,start,points),day=excluded.day,commits=excluded.commits,prs=excluded.prs,issues=excluded.issues,reviews=excluded.reviews,streak=excluded.streak,points=excluded.points
+    `INSERT INTO weekly(week,gid,commits,prs,issues,reviews,streak,points,day,start,began)
+SELECT ?1,gid,commits,prs,issues,reviews,streak,points,?3,?4*points,json_array(?4*commits,?4*prs,?4*issues,?4*reviews) FROM (SELECT value->>'gid' gid,value->>'commits' commits,value->>'prs' prs,value->>'issues' issues,value->>'reviews' reviews,value->>'streak' streak,value->>'points' points FROM json_each(?2)) WHERE points>0
+ON CONFLICT(week,gid) DO UPDATE SET start=iif(day IS excluded.day,start,points),began=iif(day IS excluded.day,began,json_array(commits,prs,issues,reviews)),day=excluded.day,commits=excluded.commits,prs=excluded.prs,issues=excluded.issues,reviews=excluded.reviews,streak=excluded.streak,points=excluded.points
 WHERE commits<>excluded.commits OR prs<>excluded.prs OR issues<>excluded.issues OR reviews<>excluded.reviews OR streak<>excluded.streak`,
-  ).bind(week, JSON.stringify(counts), today(now));
+  ).bind(week, JSON.stringify(counts), today(now), +late);
 
 // One person's running week, for when they sign in.
 export async function countOne(e: Env, login: string, gid: string) {
   const now = Date.now();
   const week = weekStart(now);
   const { counts } = await fetchCounts(e, week, [{ row: 0, login, gid }]);
-  await save(e, week, counts, now).run();
+  await save(e, week, counts, now, true).run();
 }
 
 export async function countWeek(e: Env, now = Date.now()) {

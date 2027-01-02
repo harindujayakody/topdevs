@@ -15,6 +15,10 @@ export type Entry = {
   was?: number | null;
   // Points earned today.
   gained?: number;
+  // Commits, pull requests, issues and reviews added today.
+  today?: [number, number, number, number] | null;
+  // When someone joined with GitHub, in the list of new members.
+  joined?: number;
   // Commits, pull requests, issues, code reviews and streak points, as far as the weekly limits let them count.
   counted?: [number, number, number, number, number];
   // Weekly race points, this week and last.
@@ -72,7 +76,14 @@ export type Activity = {
     }[];
   };
 };
-export type Column = { label: string; key: string; unit?: string };
+export type Column = {
+  label: string;
+  key: string;
+  unit?: string;
+  date?: boolean;
+};
+// The order of `today`.
+export const WORK = ["commits", "prs", "issues", "reviews"];
 export const read = (row: Entry, key: string) =>
   (row as unknown as Record<string, number | null | undefined>)[key];
 export { number };

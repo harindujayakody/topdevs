@@ -84,14 +84,16 @@ function Leader({
           </div>
           <Graph activity={activity} className="mt-3" />
           <p className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
-            {facts.map((c) => (
-              <span key={c.key}>
-                <span className="font-mono font-bold">
-                  {number(read(p, c.key) || 0)}
-                </span>{" "}
-                {read(p, c.key) === 1 ? c.unit?.replace(/s\b/, "") : c.unit}
-              </span>
-            ))}
+            {facts
+              .filter((c) => read(p, c.key) != null)
+              .map((c) => (
+                <span key={c.key}>
+                  <span className="font-mono font-bold">
+                    {number(read(p, c.key) || 0)}
+                  </span>{" "}
+                  {read(p, c.key) === 1 ? c.unit?.replace(/s\b/, "") : c.unit}
+                </span>
+              ))}
             {!!read(p, "streak") && (
               <span>
                 <span className="font-mono font-bold">
