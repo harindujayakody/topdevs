@@ -7,7 +7,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Avatar, Gains, Laurel } from "./parts";
+import { Avatar, Gains, Laurel, Verified } from "./parts";
 import { number, weekLabel, type Weeks } from "./data";
 
 type Week = Weeks["past"][number];
@@ -71,17 +71,10 @@ export function PastWinners({
                     )}
                   >
                     {p.name || p.login}
+                    <Verified p={p} />
                   </button>
                   <span className="hidden text-sm sm:block">
-                    <Gains
-                      week={[
-                        p.commits,
-                        p.prs,
-                        p.issues,
-                        p.reviews,
-                        p.streak || 0,
-                      ]}
-                    />
+                    <Gains p={p} />
                   </span>
                 </span>
                 <span

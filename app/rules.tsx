@@ -8,18 +8,19 @@ import {
 import { cn } from "cn";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { number, RULES, STREAK_STEP } from "./points";
+import { OPT_OUT } from "./views";
 
 const most = Math.max(...RULES.map((r) => r.each));
 const notes: [LucideIcon, string, string][] = [
   [
     CalendarDays,
     "This week",
-    "Weeks start on Monday at 12:00 AM and end on Sunday at 11:59 PM, Sri Lanka time. The weekly race starts from zero each time, and its points add to your total in the Ranking.",
+    "Weeks start on Monday at 12:00 AM and end on Sunday at 11:59 PM, Sri Lanka time. Everyone starts from zero each time, and the top 10 move to Past winners.",
   ],
   [
     ArrowUpDown,
     "Places gained and lost",
-    "Arrows compare your place now with your place when the week began, so they start in your second week.",
+    "Arrows compare your place now with your final place last week. Green points are what you earned today.",
   ],
   [
     Flame,
@@ -29,7 +30,7 @@ const notes: [LucideIcon, string, string][] = [
   [
     Moon,
     "Dormant",
-    "No activity in 90 days means no points and no rank. We check for new activity weekly, or you can join with GitHub to return right away.",
+    "No activity in 60 days means no points and no rank. We check for new activity weekly, or you can join with GitHub to return right away.",
   ],
 ];
 
@@ -106,10 +107,10 @@ export function Rules() {
           How it works
         </DialogTitle>
         <DialogDescription className="mt-2 max-w-prose text-base">
-          Everyone started from zero on 31 December 2026. Each week’s commits,
-          pull requests, issues, code reviews and daily streaks earn points, and
-          your rank is the total. Weekly limits stop automated work from
-          deciding the ranking.{" "}
+          Everyone starts from zero each Monday. Your week’s commits, pull
+          requests, issues, code reviews and daily streaks earn points, and the
+          most points lead. Weekly limits stop automated work from deciding the
+          ranking.{" "}
           <a
             className="text-foreground underline underline-offset-4"
             href="/ranking-factors"
@@ -136,8 +137,15 @@ export function Rules() {
       <p className="border-t p-6 text-sm leading-relaxed text-muted-foreground sm:px-8">
         Stars and followers don’t earn points, but have their own All-time
         lists. Most people were added from public GitHub data, so a listing
-        doesn’t mean someone is a member or has a verified location. For
-        corrections or removal,{" "}
+        doesn’t mean someone is a member. A tick means they joined with GitHub,
+        not that their location is verified.{" "}
+        <a
+          className="text-foreground underline underline-offset-4"
+          href={OPT_OUT}
+        >
+          Opt out
+        </a>{" "}
+        at any time, or for corrections{" "}
         <a
           className="text-foreground underline underline-offset-4"
           href="https://github.com/harindujayakody/topdevs/issues/new"

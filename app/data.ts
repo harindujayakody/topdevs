@@ -9,14 +9,13 @@ export type Entry = {
   name?: string | null;
   languages?: string[];
   dormant?: boolean;
-  // Points from days in a row, in the ranking and the races.
-  streak?: number;
+  // Joined with GitHub. SQLite sends 1 or 0.
+  verified?: number;
   rank?: number;
   was?: number | null;
-  // Commits, pull requests, issues, code reviews and streak points since Monday, and the points they earned.
-  week?: [number, number, number, number, number];
+  // Points earned today.
   gained?: number;
-  // The same five over every race so far, as far as the weekly limits let them count.
+  // Commits, pull requests, issues, code reviews and streak points, as far as the weekly limits let them count.
   counted?: [number, number, number, number, number];
   // Weekly race points, this week and last.
   race?: [number, number];
@@ -27,6 +26,7 @@ export type Person = Entry & {
   prs: number | null;
   issues?: number;
   reviews?: number;
+  streak?: number;
 };
 export type Repo = {
   repo: string;
@@ -49,11 +49,11 @@ export type Weekly = Entry & {
   prs: number;
   issues: number;
   reviews: number;
+  streak: number;
   points: number;
 };
 export type Weeks = {
   week: string;
-  people: Weekly[];
   past: { week: string; people: Weekly[] }[];
 };
 export type Activity = {

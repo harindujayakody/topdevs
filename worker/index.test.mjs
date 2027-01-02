@@ -26,6 +26,7 @@ const { DB } = proxy.env;
 let allowed = true;
 const env = {
   DB,
+  ASSETS: { fetch: async () => new Response(fs.readFileSync("public/llms.txt")) },
   JOIN_LIMIT: { limit: async () => ({ success: allowed }) },
   BETTER_AUTH_URL: SELF,
   BETTER_AUTH_SECRET: "local-test-only-".repeat(3),
@@ -41,6 +42,7 @@ const call = (path, init) =>
 const project = (name, stargazerCount) => ({ name, stargazerCount, description: null, primaryLanguage: { name: "Go" } });
 const starred = { renamed: [project("big", 50), project("small", 10), project("tiny", 9)], moved: [project("middle", 30)] };
 const handles = { 1: "renamed", 2: "moved", 3: "joiner" };
+const tickets = {};
 globalThis.fetch = async (input, init) => {
   const url = String(input?.url ?? input);
   const user = (id) => ({
@@ -61,6 +63,9 @@ globalThis.fetch = async (input, init) => {
       { email: "joiner@example.test", primary: true, verified: true },
     ]);
   if (url.endsWith("/user")) return Response.json(user(3));
+  const issue = url.match(/\/repos\/harindujayakody\/topdevs\/issues\/(\d+)$/)?.[1];
+  if (issue)
+    return tickets[issue] ? Response.json(tickets[issue]) : Response.json({}, { status: 404 });
   const id = url.match(/\/user\/(\d+)$/)?.[1];
   if (id)
     return handles[id]
@@ -93,6 +98,8 @@ globalThis.fetch = async (input, init) => {
           ),
         },
       });
+    // Dormant means 60 days without activity.
+    assert.equal(Math.round((Date.now() - Date.parse(from)) / 864e5), 60);
     const databaseId = Object.keys(handles).find((k) => handles[k] === login);
     const total = { totalCount: 1 };
     return Response.json({
@@ -203,10 +210,10 @@ async function signIn(origin) {
 }
 
 try {
-  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks", "0009_streaks", "0010_fresh_start", "0011_reviews", "0012_streak_points", "0013_projects"])
+  for (const f of ["0001_schema", "0003_source", "0006_clear_tokens", "0008_weeks", "0009_streaks", "0010_fresh_start", "0011_reviews", "0012_streak_points", "0013_projects", "0014_opt_out"])
     for (const sql of fs
       .readFileSync(`migrations/${f}.sql`, "utf8")
-      .split(";")
+      .split(/;\s*$/m)
       .filter((s) => s.trim()))
       await DB.prepare(sql).run();
 
@@ -330,23 +337,45 @@ try {
       people: w.people.map((p) => [p.login, p.points]),
     }));
   assert.deepEqual(short(result), winners);
-  // Races add up with each week's limits, and a move compares with the place before this week.
+  // The ranking is this week's race: limits apply, and a move compares with last week's final place.
   await DB.prepare(
-    "INSERT INTO weekly(week,gid,commits,prs,issues,reviews,points) VALUES('2026-12-21','3',999,0,0,0,9999),('2026-12-28','3',50,0,0,0,150),('2027-01-11','3',100,1,0,2,311)",
+    "INSERT INTO weekly(week,gid,commits,prs,issues,reviews,points,day,start) VALUES('2026-12-28','3',50,0,0,0,150,NULL,0),('2027-01-11','3',250,1,0,2,611,'2027-01-11',600),('2027-01-11','2',1,0,0,0,3,'2027-01-10',0)",
   ).run();
   board = JSON.parse(await lists.board(env, true, turn));
   assert.deepEqual(
-    board.people
-      .filter((p) => p.rank)
-      .map((p) => [p.login, p.points, p.rank, p.was, p.gained, p.week, p.race]),
+    board.people.map((p) => [p.login, p.points, p.rank, p.was, p.gained, p.race, p.verified]),
     [
-      ["renamed", 620, 1, 1, 0, [0, 0, 0, 0, 0], [0, 620]],
-      ["joiner", 461, 2, 3, 311, [100, 1, 0, 2, 0], [311, 0]],
-      ["moved-again", 432, 3, 2, 0, [0, 0, 0, 0, 0], [0, 432]],
+      ["joiner", 611, 1, null, 11, [611, 0], 1],
+      ["moved-again", 3, 2, 2, 0, [3, 432], 0],
+      ["renamed", 0, 0, null, 0, [0, 620], 0],
+      ["gone", 0, 0, null, 0, [0, 0], 0],
     ],
   );
-  assert.deepEqual([board.people[0].commits, board.people[0].counted], [5000, [200, 0, 0, 0, 20]]);
-  await DB.prepare("DELETE FROM weekly WHERE gid='3'").run();
+  assert.deepEqual([board.people[0].commits, board.people[0].counted], [250, [200, 1, 0, 2, 0]]);
+
+  // llms.txt lists the running week and the winners after the fixed text.
+  const text = await lists.llms(env, turn);
+  assert.match(text, /^# TopDevs/);
+  assert.match(text, /this week[^]*1\. \[joiner\]\(https:\/\/github.com\/joiner\): 611 points[^]*Winners, week of 2027-01-04[^]*1\. \[renamed\]/);
+  await DB.prepare("DELETE FROM weekly WHERE gid='3' OR week='2027-01-11'").run();
+
+  // Points gained today start from the total when the day began.
+  const gained = async () => DB.prepare("SELECT points,start,day FROM weekly WHERE gid='3'").first();
+  const count = async (now) => {
+    await DB.prepare("UPDATE weeks SET after=0 WHERE week='live'").run();
+    await countWeek(env, now);
+  };
+  await DB.prepare("UPDATE weeks SET winners='[]' WHERE week='2026-12-28'").run();
+  work[3] = [10, 0, 0];
+  await count(closed + 1000);
+  assert.deepEqual(await gained(), { points: 30, start: 0, day: "2027-01-11" });
+  work[3] = [20, 0, 0];
+  await count(closed + 864e5);
+  work[3] = [30, 0, 0];
+  await count(closed + 864e5 + 1000);
+  assert.deepEqual(await gained(), { points: 90, start: 30, day: "2027-01-12" });
+  await DB.prepare("DELETE FROM weekly WHERE week='2027-01-11'").run();
+  await DB.prepare("UPDATE weeks SET after=0 WHERE week='live'").run();
 
   // Days in a row earn 5 more each time, a gap starts again, and nothing counts before 4 January.
   assert.equal(streakPoints("2027-01-04", [1, 2, 3, 4, 5, 6, 7]), 140);
@@ -397,6 +426,22 @@ try {
       .results,
     [{ accessToken: null, refreshToken: null, idToken: null }],
   );
+  // Opting out removes only the issue's author, for good, until they join again.
+  const leave = async (issue) => (await call("/api/opt-out?issue=" + issue, { method: "POST" })).status;
+  const ticket = { title: "Opt out", state: "open", user: { id: 3, login: "joiner" } };
+  Object.assign(tickets, { 1: { ...ticket, state: "closed" }, 2: { ...ticket, title: "Opt out is broken" }, 3: { ...ticket, pull_request: {} }, 4: ticket });
+  for (const issue of ["1", "2", "3", "99", "4/../5", ""]) assert.equal(await leave(issue), 400);
+  assert.equal((await call("/api/opt-out?issue=4")).status, 404);
+  assert.equal((await rows())[3], "joiner");
+  assert.equal(await leave("4"), 200);
+  const kept = async () =>
+    DB.prepare("SELECT (SELECT count(*) FROM developers WHERE gid='3') listed,(SELECT count(*) FROM weekly WHERE gid='3') weeks,(SELECT count(*) FROM user) users,(SELECT count(*) FROM account) accounts,(SELECT count(*) FROM developers) others").first();
+  assert.deepEqual(await kept(), { listed: 0, weeks: 0, users: 0, accounts: 0, others: 3 });
+  await DB.prepare("INSERT OR IGNORE INTO developers(login,gid) VALUES('joiner','3')").run();
+  assert.equal((await kept()).listed, 0);
+  assert.equal(await signIn(SITE), SITE + "/?joined=1&as=joiner");
+  assert.equal((await kept()).listed, 1);
+
   const evil = { method: "POST", headers: { origin: "https://evil.test" } };
   assert.equal((await call("/api/join", evil)).status, 403);
   allowed = false;

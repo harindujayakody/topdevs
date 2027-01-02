@@ -30,6 +30,9 @@ Metal is always a flat, solid fill with `--ink` (#0d1117) on top, in both themes
 - shadcn/ui in `components/ui`, unmodified except for a slight blur behind dialogs. Lucide icons. The laurel in `app/parts.tsx` is the one custom icon.
 - `Board` is every ranked list: the `Leaders` panels for places 1 to 3, then one table. Below 1024px the table shows one number, chosen from a select.
 - `Graph` is a person's real year of contributions. On metal it is drawn in ink.
+- `Verified` is the tick for people who joined with GitHub: blue, or ink on metal.
+- Phones (below 768px) replace the tabs with `BottomBar` and the `Drawer`, which follows the finger on iOS's sheet curve over a slight blur.
+- The footer spells TOPDEVS as a contribution graph.
 - Past winners and the Monday popup use the same metal for places 1 to 3.
 - `Move` always pairs an arrow with the number, and has a screen-reader label.
 - All dialogs use the shadcn Dialog, one open at a time.
@@ -37,4 +40,4 @@ Metal is always a flat, solid fill with `--ink` (#0d1117) on top, in both themes
 ## Layout and motion
 
 - Content is at most 80rem wide. Panels have a 12px radius and controls 6px.
-- Motion is limited to dialogs, the popup's cards and its confetti. Reduced motion removes the confetti and all movement.
+- Motion is limited to dialogs, the phone menu, the popup's cards and its confetti. Reduced motion removes the confetti and all movement.

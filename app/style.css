@@ -217,6 +217,42 @@
     transform: translateX(100%);
   }
 }
+/* The phone menu, on the curve iOS uses for its own sheets. Closing starts from wherever a finger left it. */
+.sheet,
+.shade {
+  --ios: cubic-bezier(0.32, 0.72, 0, 1);
+  transition:
+    transform 0.4s var(--ios),
+    opacity 0.4s var(--ios);
+  animation: 0.5s var(--ios);
+}
+.sheet[data-state="open"] {
+  animation-name: slide-in;
+}
+.sheet[data-state="closed"] {
+  animation: slide-out 0.35s var(--ios) forwards;
+}
+.shade[data-state="open"] {
+  animation-name: arrive;
+}
+.shade[data-state="closed"] {
+  animation: leave 0.35s var(--ios) forwards;
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes slide-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
 /* Lists fade in over the place their placeholder held. */
 .arrive {
   animation: arrive 0.5s ease-out;

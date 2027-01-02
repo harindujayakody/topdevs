@@ -4,13 +4,14 @@ import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./schema";
 import query from "./query";
 import { claim, github, type Env } from "./github";
-import { board, dormant, everyone, person, projects, records } from "./lists";
+import { board, dormant, everyone, llms, person, projects, records } from "./lists";
 import { countOne, countWeek, weeks } from "./weeks";
 import { streaks } from "../app/points";
 import ignored from "../data/ignored_repos.json";
 
 const WEEK_CRON = "*/1 * * * *";
 const SITE = "https://topdevs.web.app";
+const REPO = "harindujayakody/topdevs";
 const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 function auth(e: Env) {
@@ -92,7 +93,7 @@ async function refresh(e: Env, id: string) {
   const login = await claim(e, id);
   const result = await github(e, query, {
     login,
-    from: new Date(Date.now() - 90 * DAY * 1000),
+    from: new Date(Date.now() - 60 * DAY * 1000),
     year: new Date().getUTCFullYear() + "-01-01T00:00:00Z",
   });
   const u = result.data?.user;
@@ -183,6 +184,8 @@ async function enroll(e: Env, userId: string) {
     .first<string>("accountId");
   if (!id || !/^\d+$/.test(id)) throw Error("Missing GitHub identity");
   const login = await claim(e, id);
+  // Joining is how someone who opted out comes back.
+  await e.DB.prepare("DELETE FROM optouts WHERE gid=?").bind(id).run();
   await e.DB.prepare(
     "INSERT INTO developers(login,gid,source) VALUES(?,?,'joined') ON CONFLICT(login) DO UPDATE SET gid=excluded.gid,source='joined'",
   )
@@ -198,6 +201,44 @@ async function enroll(e: Env, userId: string) {
   } finally {
     await counted;
   }
+}
+const purge = (ctx: ExecutionContext) =>
+  ctx.cache?.purge({
+    pathPrefixes: ["/api/board", "/api/weeks", "/api/records", "/api/projects", "/api/person", "/api/llms.txt"],
+  });
+// Removes whoever opened the issue. GitHub vouches for the author, so nobody can remove someone else,
+// and a closed issue cannot be replayed after they come back.
+async function optOut(e: Env, issue: string) {
+  const res = await fetch(
+    `https://api.github.com/repos/${REPO}/issues/${issue}`,
+    {
+      headers: {
+        "User-Agent": "TopDevs",
+        Authorization: "Bearer " + e.GITHUB_TOKEN,
+      },
+    },
+  );
+  const found: any = res.ok && (await res.json());
+  if (
+    !found?.user?.id ||
+    found.pull_request ||
+    found.state !== "open" ||
+    !/^\s*opt[ -]?out\s*$/i.test(found.title)
+  )
+    return false;
+  const id = String(found.user.id);
+  await e.DB.batch([
+    e.DB.prepare("INSERT OR IGNORE INTO optouts(gid) VALUES(?)").bind(id),
+    e.DB.prepare(
+      "DELETE FROM developers WHERE gid=? OR (gid IS NULL AND login=?)",
+    ).bind(id, found.user.login),
+    e.DB.prepare("DELETE FROM weekly WHERE gid=?").bind(id),
+    // Their account and sessions go with it.
+    e.DB.prepare(
+      "DELETE FROM user WHERE id IN (SELECT userId FROM account WHERE providerId='github' AND accountId=?)",
+    ).bind(id),
+  ]);
+  return true;
 }
 export default {
   async fetch(req: Request, e: Env, ctx: ExecutionContext) {
@@ -218,6 +259,20 @@ export default {
     if (path === "/api/projects") return open(await projects(e), 1800, 300);
     if (path === "/api/weeks")
       return open(JSON.stringify(await weeks(e)), 300, 60);
+    if (path === "/api/llms.txt") {
+      const response = open(await llms(e), 900, 300);
+      response.headers.set("Content-Type", "text/plain; charset=utf-8");
+      return response;
+    }
+    if (path === "/api/opt-out" && req.method === "POST") {
+      const key = "out" + (req.headers.get("cf-connecting-ip") || "local");
+      if (!(await e.JOIN_LIMIT.limit({ key })).success) return json({}, 429);
+      const issue = searchParams.get("issue") || "";
+      if (!/^\d{1,9}$/.test(issue) || !(await optOut(e, issue)))
+        return json({ error: "Not an open opt-out issue" }, 400);
+      await purge(ctx);
+      return json({ removed: true });
+    }
     if (path.startsWith("/api/person/")) {
       const found = new URL(req.url).search
         ? null
@@ -267,7 +322,7 @@ export default {
       let result = "/?error=join";
       try {
         result = "/?joined=" + (await enroll(e, s.user.id));
-        await ctx.cache?.purge({ pathPrefixes: ["/api/board", "/api/weeks", "/api/records", "/api/projects"] });
+        await purge(ctx);
       } catch (error) {
         console.error(error);
       }

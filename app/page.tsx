@@ -1,16 +1,5 @@
 "use client";
-import {
-  BookOpen,
-  CalendarDays,
-  Flame,
-  BookMarked,
-  Infinity as AllTime,
-  ListOrdered,
-  Medal,
-  Moon,
-  RotateCw,
-  Search,
-} from "lucide-react";
+import { BookOpen, RotateCw, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { preload } from "react-dom";
 import { cn } from "cn";
@@ -37,7 +26,6 @@ import {
   get,
   number,
   useList,
-  weekLabel,
   type Column,
   type Entry,
   type Front,
@@ -45,23 +33,17 @@ import {
   type Project,
   type Weeks,
 } from "./data";
+import { BottomBar, Drawer } from "./drawer";
+import { Faq } from "./faq";
 import { Brand, Footer, StarLink } from "./frame";
 import { Avatar, WeekClock } from "./parts";
 import { Profile } from "./profile";
 import { Rules } from "./rules";
 import Theme from "./theme";
 import { Projects } from "./projects";
+import { views } from "./views";
 import { PastWinners, WinnersDialog } from "./winners";
 
-const views = [
-  ["ranking", "Ranking", ListOrdered],
-  ["week", "This week", CalendarDays],
-  ["streaks", "Streaks", Flame],
-  ["winners", "Past winners", Medal],
-  ["all-time", "All-time", AllTime],
-  ["projects", "Top projects", BookMarked],
-  ["dormant", "Dormant", Moon],
-] as const;
 const ANY = "All languages";
 const pick = (label: string, key: string, unit: string): Column => ({
   label,
@@ -106,7 +88,7 @@ function Loading({ leaders }: { leaders?: boolean }) {
             <div
               key={place}
               className={cn(
-                "grid gap-x-10 gap-y-5 rounded-lg border bg-card p-5 sm:p-6",
+                "grid gap-x-10 gap-y-3.5 rounded-lg border bg-card p-4 sm:p-5",
                 place === 1 && "lg:col-span-2 lg:grid-cols-2 lg:items-center",
               )}
             >
@@ -115,7 +97,7 @@ function Loading({ leaders }: { leaders?: boolean }) {
                 <Skeleton
                   className={cn(
                     "rounded-full",
-                    place === 1 ? "size-16 sm:size-28" : "size-14 sm:size-18",
+                    place === 1 ? "size-16 sm:size-24" : "size-14 sm:size-16",
                   )}
                 />
                 <div className="flex-1 space-y-3">
@@ -125,9 +107,9 @@ function Loading({ leaders }: { leaders?: boolean }) {
               </div>
               <div>
                 <Skeleton
-                  className={place === 1 ? "h-12 w-44 sm:h-15" : "h-9 w-36"}
+                  className={place === 1 ? "h-9 w-44 sm:h-12" : "h-9 w-36"}
                 />
-                <Skeleton className="mt-4 aspect-[528/68] w-full" />
+                <Skeleton className="mt-3 aspect-[528/68] w-full" />
                 <Skeleton className="mt-3 h-5 w-56" />
               </div>
             </div>
@@ -139,7 +121,7 @@ function Loading({ leaders }: { leaders?: boolean }) {
         {Array.from({ length: 10 }, (_, i) => (
           <div
             key={i}
-            className="flex h-28 items-center gap-3 border-b px-3 last:border-0 sm:px-6 md:h-17"
+            className="flex h-22 items-center gap-3 border-b px-3 last:border-0 sm:px-6 md:h-17"
           >
             <Skeleton className="h-5 w-6 sm:mr-14" />
             <Skeleton className="size-10 shrink-0 rounded-full" />
@@ -156,7 +138,11 @@ function Loading({ leaders }: { leaders?: boolean }) {
   );
 }
 function Intro({ children }: { children: React.ReactNode }) {
-  return <p className="mb-5 max-w-prose text-muted-foreground">{children}</p>;
+  return (
+    <p className="mb-4 max-w-prose text-sm text-muted-foreground sm:text-base">
+      {children}
+    </p>
+  );
 }
 // Without storage, stay quiet instead of announcing on every visit.
 function announced(week: string) {
@@ -175,7 +161,7 @@ export default function Home() {
   const [weeks, setWeeks] = useState<Weeks | null>(null);
   const [state, move] = useState<"loading" | "failed" | "done">("loading");
   const [message, say] = useState("");
-  const [view, go] = useState<string>("ranking");
+  const [view, go] = useState<string>("week");
   const [search, find] = useState("");
   const [language, choose] = useState(ANY);
   const [whole, want] = useState(false);
@@ -186,6 +172,7 @@ export default function Home() {
   const last = useRef("");
   if (modal) last.current = modal;
   const content = last.current;
+  const lists = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
   function open(next: string) {
     opener.current = document.activeElement;
@@ -238,9 +225,17 @@ export default function Home() {
     }
   }
   useEffect(() => {
-    const hash = location.hash.slice(1);
-    if (views.some(([key]) => key === hash)) go(hash);
+    function follow(e?: Event) {
+      // Before the two lists became one, this week's ranking lived at #ranking.
+      const hash = location.hash.slice(1).replace("ranking", "week") || "week";
+      if (!views.some(([key]) => key === hash)) return;
+      go(hash);
+      if (e) lists.current?.scrollIntoView();
+    }
+    follow();
     void load();
+    addEventListener("hashchange", follow);
+    return () => removeEventListener("hashchange", follow);
   }, []);
   useEffect(() => {
     document
@@ -255,8 +250,7 @@ export default function Home() {
   const inFront = front?.people.find((p) => p.login === login);
   const [all, retryAll] = useList(
     "/api/board/all",
-    done &&
-      ((view === "ranking" && (whole || filtered)) || (!!login && !inFront)),
+    done && ((view === "week" && (whole || filtered)) || (!!login && !inFront)),
   );
   const inAll = Array.isArray(all) && all.find((p) => p.login === login);
   const [dormant, retryDormant] = useList(
@@ -279,7 +273,6 @@ export default function Home() {
   const who: Entry | undefined =
     person ||
     [
-      ...(weeks?.people || []),
       ...(weeks?.past.flatMap((w) => w.people) || []),
       ...(Array.isArray(records) ? records : []),
       ...(Array.isArray(projects) ? projects : []),
@@ -302,16 +295,12 @@ export default function Home() {
         : [],
     [source, language, text],
   );
-  const race = useMemo(
-    () => (weeks?.people || []).map((p, i) => ({ ...p, rank: i + 1 })),
-    [weeks],
-  );
   const latest = weeks?.past[0];
   const openPerson = (login: string) => open("@" + login);
 
   const tools = (
-    <div className="mb-4 flex flex-wrap gap-2">
-      <div className="relative min-w-40 flex-1">
+    <div className="mb-3 flex gap-2">
+      <div className="relative min-w-0 flex-1">
         <Search
           aria-hidden
           className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -319,7 +308,7 @@ export default function Home() {
         <Input
           type="search"
           aria-label="Search developers"
-          placeholder="Find a developer by name or handle"
+          placeholder="Find a developer"
           value={search}
           onChange={(e) => find(e.target.value)}
           className="h-10 bg-card pl-9"
@@ -348,17 +337,18 @@ export default function Home() {
       {source === "failed" ? (
         <Failed retry={view === "dormant" ? retryDormant : retryAll} />
       ) : !source ? (
-        <Loading leaders={view === "ranking"} />
+        <Loading leaders={view === "week"} />
       ) : (
         <Board
           key={view}
+          title={view === "week" ? views[0][1] : undefined}
           rows={shown}
           columns={view === "dormant" ? yearly : weekly}
-          leaders={view === "ranking" && !filtered}
-          reasons={view === "ranking"}
+          leaders={view === "week" && !filtered}
+          reasons={view === "week"}
           filter={text + language}
           more={
-            view === "ranking" && !all && front!.total > 100
+            view === "week" && !all && front!.total > 100
               ? () => want(true)
               : undefined
           }
@@ -403,18 +393,20 @@ export default function Home() {
   return (
     <>
       <header className="sticky top-0 z-40 border-b bg-background">
-        <nav className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6">
+        <nav className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 max-md:pr-2 sm:px-6">
           <Brand />
           <Button
             variant="ghost"
-            aria-label="How it works"
+            className="max-md:hidden"
             onClick={() => open("rules")}
           >
             <BookOpen />
-            <span className="hidden sm:inline">How it works</span>
+            How it works
           </Button>
           <StarLink />
-          <Theme />
+          <span className="max-md:hidden">
+            <Theme />
+          </span>
           {me ? (
             <Button
               variant="outline"
@@ -436,15 +428,26 @@ export default function Home() {
               </span>
             </Button>
           )}
+          <Drawer view={view}>
+            {!me && (
+              <Button
+                size="lg"
+                className="w-full text-base font-semibold hover:bg-(--primary-hover)"
+                onClick={() => open("join")}
+              >
+                Join with GitHub
+              </Button>
+            )}
+          </Drawer>
         </nav>
       </header>
-      <main className="mx-auto max-w-7xl px-4 pb-20 sm:px-6">
-        <section className="flex flex-col justify-between gap-8 pt-10 pb-10 lg:flex-row lg:items-end lg:pt-16">
+      <main className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
+        <section className="flex flex-col justify-between gap-x-8 gap-y-4 py-5 lg:flex-row lg:items-end lg:pt-8">
           <div>
-            <h1 className="max-w-3xl text-4xl leading-[1.05] font-extrabold sm:text-6xl">
+            <h1 className="max-w-2xl text-2xl leading-[1.1] font-extrabold sm:text-4xl lg:text-5xl">
               Sri Lankan top developers, ranked by GitHub activity
             </h1>
-            <div className="mt-5 min-h-12 text-muted-foreground sm:min-h-6">
+            <div className="mt-2 min-h-5 text-sm text-muted-foreground sm:text-base lg:mt-3 lg:min-h-6">
               {state === "loading" && !front && (
                 <Skeleton className="h-5 w-72 max-w-full" />
               )}
@@ -463,16 +466,19 @@ export default function Home() {
                       waiting for stats
                     </>
                   )}
-                  {front.updated &&
-                    ". Updated " +
-                      new Date(front.updated).toLocaleTimeString("en-GB", {
-                        day: "numeric",
-                        month: "long",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        timeZone: "Asia/Colombo",
-                      }) +
-                      "."}
+                  {front.updated && (
+                    <span className="max-sm:hidden">
+                      {". Updated " +
+                        new Date(front.updated).toLocaleTimeString("en-GB", {
+                          day: "numeric",
+                          month: "long",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          timeZone: "Asia/Colombo",
+                        }) +
+                        "."}
+                    </span>
+                  )}
                 </>
               )}
             </div>
@@ -491,7 +497,7 @@ export default function Home() {
           <Failed retry={load} />
         ) : state === "loading" ? (
           <>
-            <Skeleton className="mb-7 h-10 max-w-xl" />
+            <Skeleton className="mb-4 h-10 max-w-xl max-md:hidden" />
             <Skeleton className="mb-4 h-10" />
             <Loading leaders />
           </>
@@ -502,15 +508,22 @@ export default function Home() {
               go(next);
               history.replaceState(null, "", "#" + next);
             }}
-            className="gap-6"
+            ref={lists}
+            className="scroll-mt-16 gap-4"
           >
-            <div className="-mx-4 overflow-x-auto border-b px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-              <TabsList variant="line" className="h-12! gap-1 p-0">
-                {views.map(([key, label, Icon]) => (
+            {/* Phones switch lists with the bottom bar and the menu. */}
+            {view !== "week" && (
+              <h2 className="text-xl md:hidden">
+                {views.find(([key]) => key === view)![1]}
+              </h2>
+            )}
+            <div className="overflow-x-auto border-b [scrollbar-width:none] max-md:hidden">
+              <TabsList variant="line" className="h-11! gap-1 p-0">
+                {views.map(([key, label, , Icon]) => (
                   <TabsTrigger
                     key={key}
                     value={key}
-                    className="px-3 text-sm text-muted-foreground after:bottom-0! after:bg-tab! data-[state=active]:font-semibold sm:text-base"
+                    className="px-3 text-sm text-muted-foreground after:bottom-0! after:bg-tab! data-[state=active]:font-semibold lg:text-base"
                   >
                     <Icon aria-hidden />
                     {label}
@@ -518,26 +531,7 @@ export default function Home() {
                 ))}
               </TabsList>
             </div>
-            <TabsContent value="ranking">{list}</TabsContent>
-            <TabsContent value="week">
-              <Intro>
-                {weeks && weekLabel(weeks.week) + ". "}Everyone starts from zero
-                each Monday.
-                {!!weeks?.past.length &&
-                  " Arrows compare with last week’s final places."}
-              </Intro>
-              {weeks ? (
-                <Board
-                  leaders
-                  rows={race}
-                  columns={weekly}
-                  onOpen={openPerson}
-                  empty="This week is still being counted. Check back in a few hours."
-                />
-              ) : (
-                <Failed retry={load} />
-              )}
-            </TabsContent>
+            <TabsContent value="week">{list}</TabsContent>
             <TabsContent value="streaks">
               <Intro>
                 The most days in a row with a GitHub contribution, over the past
@@ -594,7 +588,7 @@ export default function Home() {
             </TabsContent>
             <TabsContent value="dormant">
               <Intro>
-                No public activity in the last 90 days, so no points and no
+                No public activity in the last 60 days, so no points and no
                 rank. Numbers cover the past year. New activity brings both
                 back.
               </Intro>
@@ -602,40 +596,10 @@ export default function Home() {
             </TabsContent>
           </Tabs>
         )}
-        <section className="mt-20 grid gap-x-12 gap-y-4 border-t pt-10 leading-relaxed text-muted-foreground lg:grid-cols-[1fr_2fr]">
-          <h2 className="text-2xl text-foreground">
-            About the Sri Lankan top developers list
-          </h2>
-          <div className="max-w-prose space-y-3">
-            <p>
-              TopDevs ranks Sri Lankan developers by their public commits, pull
-              requests, issues, code reviews and daily streaks on GitHub.
-              Everyone started from zero on 31 December 2026, and each week’s
-              race adds to the ranking. See the{" "}
-              <a
-                className="text-foreground underline underline-offset-4"
-                href="/ranking-factors"
-              >
-                ranking factors
-              </a>
-              .
-            </p>
-            <p>
-              Most people were added from public GitHub data, so being here
-              doesn’t mean someone signed up. Join with GitHub to confirm yours,
-              or{" "}
-              <a
-                className="text-foreground underline underline-offset-4"
-                href="https://github.com/harindujayakody/topdevs/issues/new"
-              >
-                open an issue
-              </a>{" "}
-              to have a profile corrected or removed.
-            </p>
-          </div>
-        </section>
+        <Faq />
       </main>
       <Footer />
+      <BottomBar view={view} />
       {latest && (
         <WinnersDialog
           latest={latest}
@@ -677,6 +641,7 @@ export default function Home() {
                 dormant === "failed" ||
                 (Array.isArray(all) && Array.isArray(dormant))
               }
+              onJoin={me ? undefined : () => show("join")}
               onForget={
                 login === me
                   ? () => {
@@ -698,8 +663,8 @@ export default function Home() {
                 By continuing, you confirm you’re part of Sri Lanka’s developer
                 community and agree to list your public GitHub profile and
                 activity here. We store your GitHub ID and email for sign-in.
-                Your email stays private. To request removal, open an issue in
-                the TopDevs repository.
+                Your email stays private. You get a verified tick, and you can
+                opt out at any time.
               </DialogDescription>
               {front?.ready ? (
                 <form method="post" action={api + "/api/join"}>

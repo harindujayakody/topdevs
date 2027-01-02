@@ -12,13 +12,22 @@ import {
 } from "@/components/ui/select";
 import { number, read, type Column, type Entry } from "./data";
 import { Leaders } from "./leaders";
-import { Avatar, DormantTag, Gains, Language, Move, Progress } from "./parts";
+import {
+  Avatar,
+  DormantTag,
+  Gains,
+  Language,
+  Move,
+  Progress,
+  Verified,
+} from "./parts";
 
 // Every list on the site: the top 3 as metal panels, then one table.
 // `byRank` lists are ranked by whichever column is sorted, such as the all-time top 100.
 export function Board({
   rows,
   columns,
+  title,
   leaders = false,
   reasons = false,
   byRank = false,
@@ -29,6 +38,8 @@ export function Board({
 }: {
   rows: Entry[];
   columns: Column[];
+  // On phones, shares a line with the choice of column.
+  title?: string;
   leaders?: boolean;
   reasons?: boolean;
   byRank?: boolean;
@@ -67,7 +78,9 @@ export function Board({
   const top =
     leaders &&
     !reverse &&
+    // Right after Monday midnight nobody has points, so there is nobody to celebrate.
     sorted.length >= 3 &&
+    !!read(sorted[2], key) &&
     (byRank || key === columns[0].key);
   const listed = top ? sorted.slice(3) : sorted;
   const Arrow = reverse ? ArrowUp : ArrowDown;
@@ -80,6 +93,7 @@ export function Board({
   return (
     <div className="arrive">
       <div className="mb-3 flex items-center justify-end gap-2 lg:hidden">
+        {title && <h2 className="mr-auto text-xl md:hidden">{title}</h2>}
         <span id="sort" className="text-sm text-muted-foreground">
           Rank by
         </span>
@@ -109,8 +123,11 @@ export function Board({
           <table className="w-full table-fixed">
             <thead className="border-b bg-muted text-sm text-muted-foreground">
               <tr>
-                <th className="w-15 py-3 pl-3 text-left font-semibold sm:w-29 sm:pl-6">
-                  Rank
+                <th className="w-12 py-3 pl-3 text-left font-semibold sm:w-29 sm:pl-6">
+                  <span className="max-sm:sr-only">Rank</span>
+                  <span aria-hidden className="sm:hidden">
+                    #
+                  </span>
                 </th>
                 <th className="py-3 text-left font-semibold">Developer</th>
                 <th className="hidden w-36 py-3 pr-4 text-left font-semibold md:table-cell">
@@ -132,7 +149,7 @@ export function Board({
                           : "descending"
                     }
                     className={cn(
-                      "w-24 pr-4 text-right font-semibold md:w-28 lg:w-26",
+                      "w-18 pr-3 sm:w-26 text-right font-semibold sm:pr-4 md:w-28 lg:w-26",
                       key !== c.key && "hidden lg:table-cell",
                     )}
                   >
@@ -164,7 +181,7 @@ export function Board({
                     )}
                   >
                     <td className="py-3 pl-3 sm:pl-6">
-                      <span className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
+                      <span className="flex items-center gap-2">
                         <span
                           className={cn(
                             "font-mono text-lg font-extrabold",
@@ -175,31 +192,41 @@ export function Board({
                         >
                           {p.rank || "–"}
                         </span>
-                        <Move now={p.rank} was={p.was} />
+                        <span className="max-sm:hidden">
+                          <Move now={p.rank} was={p.was} />
+                        </span>
                       </span>
                     </td>
-                    <td className="py-3 pr-3">
-                      <span className="flex min-w-0 items-center gap-2 sm:gap-3">
+                    <td className="py-3 pr-1 sm:pr-3">
+                      <span className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                         <Avatar p={p} className="max-[359px]:hidden" />
-                        <span className="min-w-0">
-                          <button
-                            onClick={() => onOpen(p.login)}
-                            className="line-clamp-2 max-w-full text-left leading-snug font-semibold wrap-break-word after:absolute after:inset-0"
-                          >
-                            {p.name || p.login}
-                          </button>
-                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                        <span className="min-w-0 flex-1">
+                          <span className="flex min-w-0 items-center">
+                            <button
+                              onClick={() => onOpen(p.login)}
+                              className="line-clamp-2 text-left text-[0.9375rem] leading-snug font-semibold after:absolute after:inset-0 wrap-break-word sm:text-base"
+                            >
+                              {p.name || p.login}
+                            </button>
+                            <Verified p={p} />
+                          </span>
+                          <span className="flex items-center gap-x-2.5 text-sm text-muted-foreground">
                             <span className="truncate">@{p.login}</span>
-                            <span className="w-full md:hidden">
+                            <span className="flex max-w-3/5 shrink-0 md:hidden">
                               <Language name={p.languages?.[0]} />
                             </span>
-                            {reasons && !!p.gained && (
-                              <span className="w-full text-foreground lg:hidden">
-                                <Gains week={p.week} />
-                              </span>
-                            )}
                             {byRank && p.dormant && <DormantTag />}
                           </span>
+                          {reasons && !!p.rank && (
+                            <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm lg:hidden">
+                              <span className="contents sm:hidden">
+                                <Move now={p.rank} was={p.was} />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <Gains p={p} />
+                              </span>
+                            </span>
+                          )}
                         </span>
                       </span>
                     </td>
@@ -210,7 +237,7 @@ export function Board({
                       <td className="hidden py-3 pr-4 text-sm xl:table-cell">
                         {!!p.rank && (
                           <>
-                            <Gains week={p.week} />
+                            <Gains p={p} />
                             <span className="mt-0.5 block text-xs">
                               <Progress race={p.race} />
                             </span>
@@ -224,7 +251,7 @@ export function Board({
                         <td
                           key={c.key}
                           className={cn(
-                            "pr-4 text-right font-mono tabular-nums",
+                            "pr-3 text-right font-mono tabular-nums sm:pr-4",
                             key === c.key
                               ? "text-lg font-extrabold"
                               : "hidden text-sm text-muted-foreground lg:table-cell",
@@ -238,13 +265,9 @@ export function Board({
                             number(n)
                           )}
                           {i === 0 && !!p.gained && (
-                            <span className="block text-xs font-bold text-up">
+                            <span className="block text-xs font-bold whitespace-nowrap text-up">
                               +{number(p.gained)}
-                            </span>
-                          )}
-                          {i === 0 && p.gained == null && !!p.streak && (
-                            <span className="block font-sans text-xs font-medium whitespace-nowrap text-muted-foreground">
-                              +{number(p.streak)} streak
+                              <span className="max-sm:sr-only"> today</span>
                             </span>
                           )}
                         </td>

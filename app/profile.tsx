@@ -1,5 +1,5 @@
 "use client";
-import { ExternalLink, Star } from "lucide-react";
+import { BadgeCheck, ExternalLink, Star } from "lucide-react";
 import { useState } from "react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -21,8 +21,10 @@ import {
   Language,
   Move,
   Progress,
+  Verified,
 } from "./parts";
 import { RULES, streaks } from "./points";
+import { OPT_OUT } from "./views";
 
 function Since({ p }: { p: Person }) {
   const by = (p.was || p.rank!) - p.rank!;
@@ -34,19 +36,19 @@ function Since({ p }: { p: Person }) {
         <Move now={p.rank} was={p.was} />
         <span>
           {!p.was
-            ? "First week in the ranking. Arrows start next week."
+            ? "No place last week to compare with."
             : by > 0
-              ? `Gained ${places(by)}, from #${p.was} to #${p.rank}.`
+              ? `Up ${places(by)} on last week, from #${p.was} to #${p.rank}.`
               : by < 0
-                ? `Lost ${places(-by)}, from #${p.was} to #${p.rank}. Others earned more.`
-                : "Same place."}
+                ? `Down ${places(-by)} on last week, from #${p.was} to #${p.rank}.`
+                : "Same place as last week."}
         </span>
         {!!p.gained && (
           <span className="font-mono font-bold text-up">
-            +{number(p.gained)} points
+            +{number(p.gained)} points today
           </span>
         )}
-        <Gains week={p.week} />
+        <Gains p={p} />
         <Progress race={p.race} />
       </div>
     </section>
@@ -151,12 +153,15 @@ export function Profile({
   p,
   ranked,
   failed,
+  onJoin,
   onForget,
 }: {
   who: Entry;
   p?: Person;
   ranked: number;
   failed: boolean;
+  // Set while nobody has joined from this browser.
+  onJoin?: () => void;
   // Set on the visitor's own profile.
   onForget?: () => void;
 }) {
@@ -195,6 +200,7 @@ export function Profile({
         <div className="min-w-0 flex-1 basis-40">
           <DialogTitle className="font-heading text-xl leading-tight font-extrabold wrap-break-word sm:text-2xl">
             {who.name || who.login}
+            <Verified p={who} />
           </DialogTitle>
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
             <span className="truncate">@{who.login}</span>
@@ -210,9 +216,9 @@ export function Profile({
           )}
         </div>
         {!!p?.rank && (
-          <p className="font-mono leading-none font-extrabold tracking-tighter">
-            <span className="text-4xl">#{p.rank}</span>
-            <span className="mt-1 block font-sans text-xs font-semibold tracking-normal">
+          <p className="font-mono leading-none font-extrabold tracking-tighter max-sm:flex max-sm:w-full max-sm:items-baseline max-sm:gap-2.5">
+            <span className="text-3xl sm:text-4xl">#{p.rank}</span>
+            <span className="block font-sans text-sm sm:mt-1 sm:text-xs font-semibold tracking-normal">
               {number(p.points || 0)} points
             </span>
           </p>
@@ -261,8 +267,8 @@ export function Profile({
         ) : p ? (
           <p className="text-muted-foreground">
             {p.dormant
-              ? "Not ranked, with no activity in the last 90 days."
-              : "Not ranked yet. The next commit, pull request or issue brings a place."}
+              ? "Not ranked, with no activity in the last 60 days."
+              : "No points yet this week. The next commit, pull request or issue brings a place."}
           </p>
         ) : failed ? (
           <p className="text-muted-foreground">
@@ -331,7 +337,19 @@ export function Profile({
                     ? "Added from public GitHub data"
                     : "Imported from DevRank LK"}
           </DialogDescription>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!who.verified && (
+              <>
+                <Button asChild variant="ghost" size="sm">
+                  <a href={OPT_OUT}>Opt out</a>
+                </Button>
+                {onJoin && (
+                  <Button variant="outline" size="sm" onClick={onJoin}>
+                    <BadgeCheck /> This is me
+                  </Button>
+                )}
+              </>
+            )}
             {onForget && (
               <Button variant="ghost" size="sm" onClick={onForget}>
                 Not you? Forget on this browser

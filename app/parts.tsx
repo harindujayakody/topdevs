@@ -2,6 +2,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  BadgeCheck,
   CircleDot,
   MessageSquareCode,
   Flame,
@@ -13,6 +14,7 @@ import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import {
   number,
+  read,
   readCalendar,
   weekEnd,
   type Activity,
@@ -53,6 +55,22 @@ export function Avatar({
     </span>
   );
 }
+// The tick for people who signed in with GitHub. It takes the size of the text around it.
+export function Verified({ p }: { p: Entry }) {
+  if (!p.verified) return null;
+  return (
+    <span
+      title="Verified: joined with GitHub"
+      className="ml-1 inline-block shrink-0 align-[-0.15em]"
+    >
+      <BadgeCheck
+        aria-hidden
+        className="size-[1.1em] fill-(--ring) stroke-card in-[.metal]:stroke-(--metal)"
+      />
+      <span className="sr-only"> (verified)</span>
+    </span>
+  );
+}
 // Places gained or lost. On metal it sits on an ink chip so the colours stay readable.
 export function Move({
   now,
@@ -90,26 +108,26 @@ export function Move({
   );
 }
 const work = [
-  ["commits", GitCommitHorizontal],
-  ["pull requests", GitPullRequest],
-  ["issues", CircleDot],
-  ["code reviews", MessageSquareCode],
-  ["streak points", Flame],
+  ["commits", "commits", GitCommitHorizontal],
+  ["prs", "pull requests", GitPullRequest],
+  ["issues", "issues", CircleDot],
+  ["reviews", "code reviews", MessageSquareCode],
+  ["streak", "streak points", Flame],
 ] as const;
-// What earned this week's points.
-export function Gains({ week }: { week?: Entry["week"] }) {
-  if (!week?.some(Boolean))
+// What earned a week's points.
+export function Gains({ p }: { p: Entry }) {
+  if (!work.some(([key]) => read(p, key)))
     return <span className="text-muted-foreground">No activity yet</span>;
   return (
     <span className="inline-flex flex-wrap gap-x-3 gap-y-1">
       {work.map(
-        ([label, Icon], i) =>
-          !!week[i] && (
+        ([key, label, Icon]) =>
+          !!read(p, key) && (
             <span key={label} className="inline-flex items-center gap-1">
               <Icon className="size-4 text-muted-foreground" aria-hidden />
               <span className="font-mono">
-                {label === "streak points" && "+"}
-                {number(week[i])}
+                {key === "streak" && "+"}
+                {number(read(p, key)!)}
               </span>
               <span className="sr-only">{label}</span>
             </span>
@@ -231,35 +249,39 @@ export function WeekClock() {
   const passed = now ? length - left / 86400 : 0;
   const two = (n: number) => (now ? String(n).padStart(2, "0") : "––");
   return (
-    <div className="w-full lg:w-96">
+    <div className="flex w-full flex-wrap items-center justify-between gap-x-4 lg:block lg:w-88">
       <p className="text-sm text-muted-foreground">
-        This week ends Sunday, 11:59 PM Sri Lanka time
+        <span className="max-sm:hidden">This week ends </span>
+        <span className="sm:hidden">Ends </span>Sunday, 11:59 PM
+        <span className="max-sm:hidden"> Sri Lanka time</span>
       </p>
       <p
         role="timer"
         aria-label="Time left this week"
-        className="mt-1 flex items-baseline font-mono text-4xl font-extrabold tabular-nums sm:text-5xl"
+        className="flex items-baseline font-mono text-2xl font-extrabold tabular-nums lg:mt-1 lg:text-4xl"
       >
         {two(Math.floor(left / 86400))}
-        <span className="mr-3 text-xl text-muted-foreground">d</span>
+        <span className="mr-2 text-base lg:mr-3 lg:text-xl text-muted-foreground">
+          d
+        </span>
         {two(Math.floor(left / 3600) % 24)}
         <span className="text-muted-foreground">:</span>
         {two(Math.floor(left / 60) % 60)}
         <span className="text-muted-foreground">:</span>
         {two(left % 60)}
       </p>
-      <div aria-hidden className="mt-4 flex gap-1.5">
+      <div aria-hidden className="mt-2 flex w-full gap-1.5 lg:mt-3">
         {weekdays.slice(7 - length).map((day, i) => {
           const part = Math.min(1, Math.max(0, passed - i)) * 100;
           return (
             <span key={i} className="flex-1 text-center">
               <span
-                className="block h-7 rounded-sm"
+                className="block h-2.5 rounded-sm lg:h-5"
                 style={{
                   background: `linear-gradient(90deg,var(--heat-${part < 100 ? 4 : 3}) ${part}%,var(--heat-0) ${part}%)`,
                 }}
               />
-              <span className="mt-1 block text-xs text-muted-foreground">
+              <span className="mt-1 block text-xs text-muted-foreground max-lg:hidden">
                 {day}
               </span>
             </span>

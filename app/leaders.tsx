@@ -1,6 +1,6 @@
 "use client";
 import { cn } from "cn";
-import { Avatar, Graph, Language, Move } from "./parts";
+import { Avatar, Graph, Language, Move, Verified } from "./parts";
 import { number, read, useActivity, type Column, type Entry } from "./data";
 
 function Leader({
@@ -21,14 +21,14 @@ function Leader({
   return (
     <li
       className={cn(
-        "metal relative overflow-hidden rounded-lg p-5 sm:p-6",
+        "metal relative overflow-hidden rounded-lg p-4 sm:p-5",
         `place-${place}`,
         first && "lg:col-span-2",
       )}
     >
       <div
         className={cn(
-          "grid gap-x-10 gap-y-5",
+          "grid gap-x-10 gap-y-3.5",
           first && "lg:grid-cols-2 lg:items-center",
         )}
       >
@@ -36,7 +36,7 @@ function Leader({
           <span
             className={cn(
               "font-mono leading-none font-extrabold tracking-tighter",
-              first ? "text-7xl sm:text-9xl" : "text-6xl sm:text-7xl",
+              first ? "text-6xl sm:text-8xl" : "text-5xl sm:text-6xl",
             )}
           >
             <span className="sr-only">Place </span>
@@ -47,7 +47,7 @@ function Leader({
             size={224}
             className={cn(
               "border-3 border-ink",
-              first ? "size-16 sm:size-28" : "size-14 sm:size-18",
+              first ? "size-16 sm:size-24" : "size-14 sm:size-16",
             )}
           />
           <div className="min-w-0 flex-1">
@@ -59,6 +59,7 @@ function Leader({
               )}
             >
               {p.name || p.login}
+              <Verified p={p} />
             </button>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium text-muted-foreground">
               <span className="truncate">@{p.login}</span>
@@ -69,7 +70,7 @@ function Leader({
         <div>
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
             <p className="font-mono leading-none font-extrabold tracking-tighter">
-              <span className={first ? "text-5xl sm:text-6xl" : "text-4xl"}>
+              <span className={first ? "text-4xl sm:text-5xl" : "text-4xl"}>
                 {number(read(p, value.key) || 0)}
               </span>{" "}
               <span className="font-sans text-base font-semibold tracking-normal">
@@ -77,23 +78,25 @@ function Leader({
               </span>
             </p>
             <p className="flex items-center gap-2 text-sm font-semibold">
-              {!!p.gained && <span>+{number(p.gained)} points this week</span>}
+              {!!p.gained && <span>+{number(p.gained)} points today</span>}
               <Move now={place} was={p.was} solid />
             </p>
           </div>
-          <Graph activity={activity} className="mt-4" />
-          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
+          <Graph activity={activity} className="mt-3" />
+          <p className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
             {facts.map((c) => (
               <span key={c.key}>
                 <span className="font-mono font-bold">
                   {number(read(p, c.key) || 0)}
                 </span>{" "}
-                {c.unit}
+                {read(p, c.key) === 1 ? c.unit?.replace(/s\b/, "") : c.unit}
               </span>
             ))}
-            {!!p.streak && (
+            {!!read(p, "streak") && (
               <span>
-                <span className="font-mono font-bold">{number(p.streak)}</span>{" "}
+                <span className="font-mono font-bold">
+                  {number(read(p, "streak")!)}
+                </span>{" "}
                 streak points
               </span>
             )}

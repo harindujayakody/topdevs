@@ -1,0 +1,19 @@
+name: Opt out
+on:
+  issues:
+    types: [opened, reopened]
+permissions:
+  issues: write
+jobs:
+  remove:
+    # The Worker checks the title and the author again, so this only saves a run.
+    if: github.event.issue.title == 'Opt out'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          curl -fsS --retry 3 -X POST "https://topdevs.infiax.workers.dev/api/opt-out?issue=$ISSUE"
+          gh issue close "$ISSUE" --comment "Done. Your profile, points and sign-in details were removed from TopDevs, and you won't be added again. Cached pages can take up to an hour to catch up. To come back, choose Join with GitHub on https://topdevs.web.app."

@@ -1,42 +1,41 @@
 import { github, placeholder, type Env } from "./github";
-import { weekStart } from "./weeks";
-import { FIRST_WEEK, RULES } from "../app/points";
+import { today, weeks, weekStart } from "./weeks";
+import { RULES, weekFrom } from "../app/points";
 
 const field = (name: string) => `(d.profile->>'${name}')`;
 const DORMANT = "json_extract(d.profile,'$.dormant') IS";
 const PERSON =
-  "'login',d.login,'id',d.gid,'name',d.profile->>'name','languages',json(coalesce(d.profile->'top_languages','[]'))";
-const sum = (sql: string) => `sum(${sql})`;
-const during = (week: string, column: string) =>
-  sum(`iif(week=${week},${column},0)`);
+  "'login',d.login,'id',d.gid,'name',d.profile->>'name','languages',json(coalesce(d.profile->'top_languages','[]')),'verified',d.source='joined'";
 const counted = ({ key, max }: (typeof RULES)[number]) =>
-  sum(max ? `min(${key},${max})` : key);
+  max ? `min(${key},${max})` : key;
 const ZEROS = JSON.stringify(RULES.map(() => 0));
-// Points add up over every weekly race since the first one.
+const ORDER = "points DESC,prs DESC,commits DESC,gid";
+// This week's race. ?1 is this week, ?2 last week and ?3 today.
 // SQLite builds the JSON as text: parsing thousands of people here would exceed the CPU limit.
-// shortcut: every list adds up all saved weeks, store running totals if the races span more than a year or two.
-const RANKING = `WITH t AS MATERIALIZED(
-SELECT gid,sum(points) points,sum(commits) commits,sum(prs) prs,sum(issues) issues,sum(reviews) reviews,sum(streak) streak,
-json_array(${RULES.map(counted).join()}) counted,
-json_array(${RULES.map((r) => during("?1", r.key)).join()}) week,
-${during("?1", "points")} gained,${during("?2", "points")} last FROM weekly WHERE week>='${FIRST_WEEK}' GROUP BY gid
+const RANKING = `WITH l AS MATERIALIZED(SELECT gid,points,row_number() OVER (ORDER BY ${ORDER}) place FROM weekly WHERE week=?2
 ),s AS MATERIALIZED(
-SELECT d.rowid id,d.updated,d.profile IS NOT NULL ready,d.profile->'top_languages' languages,
-coalesce(t.points,0) points,coalesce(t.prs,0) prs,coalesce(t.commits,0) commits,coalesce(t.points-t.gained,0) old,
-json_object(${PERSON},'points',coalesce(t.points,0),'commits',coalesce(t.commits,0),'prs',coalesce(t.prs,0),'issues',coalesce(t.issues,0),'reviews',coalesce(t.reviews,0),'streak',coalesce(t.streak,0),
-'counted',json(coalesce(t.counted,'${ZEROS}')),'week',json(coalesce(t.week,'${ZEROS}')),'gained',coalesce(t.gained,0),'race',json_array(coalesce(t.gained,0),coalesce(t.last,0))) person
-FROM developers d LEFT JOIN t ON t.gid=d.gid WHERE d.login NOT LIKE '${placeholder}%' AND ${DORMANT} NOT 1
-),r AS MATERIALIZED(SELECT *,row_number() OVER (ORDER BY points DESC,prs DESC,commits DESC,id) place,row_number() OVER (ORDER BY old DESC,id) was FROM s),
-j AS (SELECT place,json_set(person,'$.rank',iif(points>0,place,0),'$.was',iif(points>0 AND old>0,was,NULL)) person FROM r ORDER BY place)`;
+SELECT d.gid,d.updated,d.profile IS NOT NULL ready,d.profile->'top_languages' languages,
+coalesce(t.points,0) points,coalesce(t.prs,0) prs,coalesce(t.commits,0) commits,l.place was,
+json_object(${PERSON},'points',coalesce(t.points,0),${RULES.map(({ key }) => `'${key}',coalesce(t.${key},0)`).join()},
+'counted',json(iif(t.gid IS NULL,'${ZEROS}',json_array(${RULES.map(counted).join()}))),'gained',iif(t.day=?3,max(t.points-t.start,0),0),'race',json_array(coalesce(t.points,0),coalesce(l.points,0))) person
+FROM developers d LEFT JOIN weekly t ON t.week=?1 AND t.gid=d.gid LEFT JOIN l ON l.gid=d.gid WHERE d.login NOT LIKE '${placeholder}%' AND ${DORMANT} NOT 1
+),r AS MATERIALIZED(SELECT *,row_number() OVER (ORDER BY ${ORDER}) place FROM s),
+j AS (SELECT place,json_set(person,'$.rank',iif(points>0,place,0),'$.was',iif(points>0,was,NULL)) person FROM r ORDER BY place)`;
+const ranking = (e: Env, sql: string, now: number) =>
+  e.DB.prepare(`${RANKING} ${sql}`).bind(
+    weekStart(now),
+    weekStart(now, 1),
+    today(now),
+  );
 
 export async function board(e: Env, ready: boolean, now = Date.now()) {
-  const row = (await e.DB.prepare(
-    `${RANKING} SELECT (SELECT json_group_array(json(person)) FROM (SELECT person FROM j LIMIT 100)) people,
+  const row = (await ranking(
+    e,
+    `SELECT (SELECT json_group_array(json(person)) FROM (SELECT person FROM j LIMIT 100)) people,
 (SELECT count(*) FROM s WHERE points>0) ranked,(SELECT count(*) FROM s) total,(SELECT count(*) FROM s WHERE NOT ready) pending,(SELECT max(updated) FROM s) updated,
 (SELECT json_group_array(value) FROM (SELECT DISTINCT l.value FROM s,json_each(s.languages) l ORDER BY 1)) languages`,
-  )
-    .bind(weekStart(now), weekStart(now, 1))
-    .first<Record<string, string | number | null>>())!;
+    now,
+  ).first<Record<string, string | number | null>>())!;
   return `{"ready":${ready},"ranked":${row.ranked},"total":${row.total},"pending":${row.pending},"updated":${JSON.stringify(row.updated)},"languages":${row.languages},"people":${row.people}}`;
 }
 
@@ -44,11 +43,11 @@ export async function board(e: Env, ready: boolean, now = Date.now()) {
 const join = (parts: { part: string }[]) =>
   `{"people":[${parts.map((r) => r.part).join()}]}`;
 export async function everyone(e: Env) {
-  const { results } = await e.DB.prepare(
-    `${RANKING} SELECT group_concat(person ORDER BY place) part FROM j GROUP BY place/1000 ORDER BY place/1000`,
-  )
-    .bind(weekStart(Date.now()), weekStart(Date.now(), 1))
-    .all<{ part: string }>();
+  const { results } = await ranking(
+    e,
+    "SELECT group_concat(person ORDER BY place) part FROM j GROUP BY place/1000 ORDER BY place/1000",
+    Date.now(),
+  ).all<{ part: string }>();
   return join(results);
 }
 export async function dormant(e: Env) {
@@ -122,4 +121,27 @@ export async function person(e: Env, login: string) {
       about: r.description,
     }));
   return { ...row, calendar, repos };
+}
+
+// public/llms.txt, followed by the current leaders. Handles only, as anyone can write anything in a display name.
+export async function llms(e: Env, now = Date.now()) {
+  const base = await e.ASSETS.fetch("https://assets.local/llms.txt");
+  if (!base.ok) throw Error("llms.txt is missing");
+  const { week, people, past } = await weeks(e, now);
+  const top = (list: unknown[]) =>
+    (list as { login: string; points: number; languages: string[] }[])
+      .slice(0, 10)
+      .map(
+        (p, i) =>
+          `${i + 1}. [${p.login}](https://github.com/${p.login}): ${p.points} points${p.languages[0] ? ", mostly " + p.languages[0] : ""}`,
+      )
+      .join("\n") || "Nobody has points yet.";
+  return [
+    (await base.text()).trim(),
+    `## Best Sri Lankan developers this week\n\nWeek of ${weekFrom(week)}, still running. Updated ${new Date(now).toISOString().slice(0, 16)}Z.\n\n${top(people)}`,
+    ...past.map(
+      (w) =>
+        `## Winners, week of ${weekFrom(w.week as string)}\n\n${top(w.people)}`,
+    ),
+  ].join("\n\n") + "\n";
 }
