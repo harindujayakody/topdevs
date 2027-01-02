@@ -33,7 +33,7 @@
     "crons": [
       "* * * * *",
       "*/1 * * * *",
-      // An extra profile refresh with its own CPU allowance. Remove it once nobody is pending.
+      // An extra profile refresh with its own CPU allowance. With one alone, active profiles would refresh less than daily.
       "0-59 * * * *"
     ]
   }

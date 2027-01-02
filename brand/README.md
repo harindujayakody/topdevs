@@ -10,7 +10,7 @@ Final direction: concept 09, folded white and mint code brackets. Hand-construct
 - `web/examples/`: example head tags and CSS tokens. Copy variable TTF from fonts to public/fonts if using the optional CSS; relative OG URL is a placeholder, replace with absolute production URL.
 - `fonts/`: Geist Bold 700 / Regular 400 / variable font + OFL license.
 - `social/`: 1200 × 630 social preview for the site, and a 1280 × 640 one for the GitHub repository.
-- `screenshots/`: the live site, used in the main README.
+- `screenshots.mjs`: takes the main README's pictures of the live site. GitHub runs it every Monday and saves them to the `screenshots` branch.
 
 ## Usage
 Preferred on dark UI: horizontal-dark.svg or mark-dark.svg. On light UI use horizontal-light.svg. Allow clearspace at least one ribbon stroke width; avoid stretching, rotating, recoloring inconsistently or adding shadows. Do not use text lockups at favicon sizes. Use the simplified flat dark-tile favicon SVG; ICO includes 16/32/48 sizes.

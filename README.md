@@ -22,23 +22,23 @@
 [TopDevs](https://topdevs.web.app) is a public leaderboard of about 6,400 Sri Lankan developers, built from their public GitHub activity. Find someone by name, handle or language, then open their profile for a year of contributions and their totals.
 
 <p align="center">
-  <img src="brand/screenshots/ranking.png" width="100%" alt="TopDevs ranking of Sri Lankan top developers, with the top three on gold, silver and bronze panels">
+  <img src="https://raw.githubusercontent.com/harindujayakody/topdevs/screenshots/ranking.png" width="100%" alt="TopDevs ranking of Sri Lankan top developers, with the top three on gold, silver and bronze panels">
 </p>
 
 <table>
   <tr>
-    <td width="44%"><img src="brand/screenshots/profile.png" alt="Developer profile with a year of contributions, points, streaks and top starred projects"></td>
-    <td width="28%"><img src="brand/screenshots/phone-week.png" alt="This week's ranking of Sri Lankan developers on a phone"></td>
-    <td width="28%"><img src="brand/screenshots/phone-streaks.png" alt="Streaks list on a phone"></td>
+    <td width="44%"><img src="https://raw.githubusercontent.com/harindujayakody/topdevs/screenshots/profile.png" alt="Developer profile with a year of contributions, points, streaks and top starred projects"></td>
+    <td width="28%"><img src="https://raw.githubusercontent.com/harindujayakody/topdevs/screenshots/phone-week.png" alt="This week's ranking of Sri Lankan developers on a phone"></td>
+    <td width="28%"><img src="https://raw.githubusercontent.com/harindujayakody/topdevs/screenshots/phone-streaks.png" alt="Streaks list on a phone"></td>
   </tr>
 </table>
 
 <p align="center">
-  <a href="https://topdevs.web.app/#projects"><img src="brand/screenshots/projects.png" width="100%" alt="Top projects tab: the most starred projects by Sri Lankan developers, with their owners and stars"></a>
+  <a href="https://topdevs.web.app/#projects"><img src="https://raw.githubusercontent.com/harindujayakody/topdevs/screenshots/projects.png" width="100%" alt="Top projects tab: the most starred projects by Sri Lankan developers, with their owners and stars"></a>
 </p>
 
 <p align="center">
-  <a href="https://topdevs.web.app/ranking-factors"><img src="brand/screenshots/ranking-factors.png" width="100%" alt="Ranking factors page: points for commits, pull requests, issues, code reviews and daily streaks"></a>
+  <a href="https://topdevs.web.app/ranking-factors"><img src="https://raw.githubusercontent.com/harindujayakody/topdevs/screenshots/ranking-factors.png" width="100%" alt="Ranking factors page: points for commits, pull requests, issues, code reviews and daily streaks"></a>
 </p>
 
 ## What the leaderboard shows

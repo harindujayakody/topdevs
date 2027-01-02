@@ -1,0 +1,38 @@
+name: README screenshots
+# Mondays at 8:30 AM in Sri Lanka, after the finished week's final count. Can also be run by hand.
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: screenshots
+jobs:
+  take:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Take them from the live site
+        run: |
+          mkdir work && cp brand/screenshots.mjs work/ && cd work
+          npm init -y >/dev/null
+          npm install --no-fund --no-audit --ignore-scripts playwright-core@1.66.1
+          node screenshots.mjs shots
+      # Main is locked, so they live on a branch of their own, which keeps only the latest set.
+      - name: Publish to the screenshots branch
+        run: |
+          cd work/shots
+          test "$(find . -name '*.png' -size +20k | wc -l)" = 6
+          git init -q -b screenshots
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Screenshots from $(date -u +%F)"
+          git -c "http.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -qf "https://github.com/$GITHUB_REPOSITORY" screenshots
+        env:
+          TOKEN: ${{ github.token }}
