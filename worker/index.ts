@@ -85,11 +85,6 @@ async function countPast(e: Env, id: string, login: string, since: string) {
 }
 const DAY = 86400;
 async function refresh(e: Env, id: string) {
-  await e.DB.prepare(
-    "UPDATE developers SET attempted=unixepoch() WHERE gid=?",
-  )
-    .bind(id)
-    .run();
   const login = await claim(e, id);
   const result = await github(e, query, {
     login,
@@ -187,7 +182,7 @@ async function enroll(e: Env, userId: string) {
   // Joining is how someone who opted out comes back.
   await e.DB.prepare("DELETE FROM optouts WHERE gid=?").bind(id).run();
   await e.DB.prepare(
-    "INSERT INTO developers(login,gid,source) VALUES(?,?,'joined') ON CONFLICT(login) DO UPDATE SET gid=excluded.gid,source='joined'",
+    "INSERT INTO developers(login,gid,source,attempted) VALUES(?,?,'joined',unixepoch()) ON CONFLICT(login) DO UPDATE SET gid=excluded.gid,source='joined',attempted=excluded.attempted",
   )
     .bind(login, id)
     .run();
@@ -342,9 +337,10 @@ export default {
       await countWeek(e);
       return countWeek(e);
     }
-    // shortcut: 2 a minute, as 3 with lifetime totals and streaks exceeded the free plan's 10 ms CPU, raise on a paid plan.
+    // Every other trigger refreshes profiles. Claiming people in one statement keeps two triggers off the same person.
+    // shortcut: 2 per trigger, as 3 with lifetime totals and streaks exceeded the free plan's 10 ms CPU, raise on a paid plan.
     const { results } = await e.DB.prepare(
-      "SELECT gid FROM developers WHERE gid IS NOT NULL AND attempted < unixepoch()-86400 ORDER BY attempted,rowid LIMIT 2",
+      "UPDATE developers SET attempted=unixepoch() WHERE gid IN (SELECT gid FROM developers WHERE gid IS NOT NULL AND attempted < unixepoch()-86400 ORDER BY attempted,rowid LIMIT 2) RETURNING gid",
     ).all<{ gid: string }>();
     await Promise.allSettled(results.map((row) => refresh(e, row.gid)));
   },

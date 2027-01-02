@@ -248,6 +248,21 @@ try {
     ],
   );
 
+  // Triggers that fire together never refresh the same person twice.
+  await DB.prepare(
+    "INSERT INTO developers(login,gid,attempted) VALUES('a','11',1),('b','12',1),('c','13',1),('d','14',1)",
+  ).run();
+  const online = globalThis.fetch;
+  const fetched = [];
+  globalThis.fetch = async (url) => {
+    fetched.push(String(url).split("/").pop());
+    throw Error("offline");
+  };
+  await Promise.all([worker.scheduled({ cron: "* * * * *" }, env), worker.scheduled({ cron: "0-59 * * * *" }, env)]);
+  globalThis.fetch = online;
+  assert.deepEqual(fetched.sort(), ["11", "12", "13", "14"]);
+  await DB.prepare("DELETE FROM developers WHERE gid IN ('11','12','13','14')").run();
+
   // Dormant people are served separately from the front page.
   const listed = async (path) =>
     (await (await call(path)).json()).people.map((p) => p.login);

@@ -32,7 +32,10 @@
   "triggers": {
     "crons": [
       "* * * * *",
-      "*/1 * * * *"
+      "*/1 * * * *",
+      // Extra profile refreshes, each with its own CPU allowance. Remove both once nobody is pending.
+      "0-59 * * * *",
+      "0-59/1 * * * *"
     ]
   }
 }
