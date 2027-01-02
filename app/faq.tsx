@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { cn } from "cn";
 import { ChevronDown } from "lucide-react";
 import { OPT_OUT, REPO } from "./views";
 
@@ -65,6 +67,7 @@ const facts = {
   })),
 };
 export function Faq() {
+  const [open, setOpen] = useState(-1);
   return (
     <section
       id="faq"
@@ -87,32 +90,59 @@ export function Faq() {
           .
         </p>
       </div>
-      <div className="divide-y rounded-lg border bg-card">
-        {questions.map(({ ask, answer, link }) => (
-          <details key={ask} name="faq" className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-4 font-semibold hover:bg-muted sm:px-6 [&::-webkit-details-marker]:hidden">
-              {ask}
-              <ChevronDown
-                aria-hidden
-                className="size-5 shrink-0 text-muted-foreground transition-transform duration-300 group-open:rotate-180"
-              />
-            </summary>
-            <p className="max-w-prose px-4 pb-5 leading-relaxed text-muted-foreground sm:px-6">
-              {answer}
-              {link && (
-                <>
-                  {" "}
-                  <a
-                    className="text-foreground underline underline-offset-4"
-                    href={link[1]}
-                  >
-                    {link[0]}
-                  </a>
-                  .
-                </>
+      <div className="divide-y overflow-hidden rounded-lg border bg-card [--ios:cubic-bezier(0.32,0.72,0,1)]">
+        {questions.map(({ ask, answer, link }, i) => (
+          <div key={ask}>
+            <h3 className="font-sans text-base font-semibold tracking-normal">
+              <button
+                id={"faq-" + i}
+                aria-expanded={open === i}
+                aria-controls={"answer-" + i}
+                onClick={() => setOpen(open === i ? -1 : i)}
+                className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition-colors hover:bg-muted focus-visible:-outline-offset-2 sm:px-6"
+              >
+                {ask}
+                <ChevronDown
+                  aria-hidden
+                  className={cn(
+                    "size-5 shrink-0 text-muted-foreground transition-transform duration-400 ease-(--ios)",
+                    open === i && "rotate-180",
+                  )}
+                />
+              </button>
+            </h3>
+            {/* <details> can't animate its height in Safari or Firefox; a grid row can. */}
+            <div
+              id={"answer-" + i}
+              role="region"
+              aria-labelledby={"faq-" + i}
+              inert={open !== i}
+              className={cn(
+                "grid transition-[grid-template-rows,opacity] duration-400 ease-(--ios)",
+                open === i
+                  ? "grid-rows-[1fr] opacity-100"
+                  : "grid-rows-[0fr] opacity-0",
               )}
-            </p>
-          </details>
+            >
+              <div className="overflow-hidden">
+                <p className="max-w-prose px-4 pt-1 pb-5 leading-relaxed text-muted-foreground sm:px-6">
+                  {answer}
+                  {link && (
+                    <>
+                      {" "}
+                      <a
+                        className="text-foreground underline underline-offset-4"
+                        href={link[1]}
+                      >
+                        {link[0]}
+                      </a>
+                      .
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+          </div>
         ))}
       </div>
     </section>
