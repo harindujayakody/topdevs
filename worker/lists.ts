@@ -138,7 +138,7 @@ export async function llms(e: Env, now = Date.now()) {
       .join("\n") || "Nobody has points yet.";
   return [
     (await base.text()).trim(),
-    `## Best Sri Lankan developers this week\n\nWeek of ${weekFrom(week)}, still running. Updated ${new Date(now).toISOString().slice(0, 16)}Z.\n\n${top(people)}`,
+    `## Top 10 this week\n\nWeek of ${weekFrom(week)}, still running. Updated ${new Date(now).toISOString().slice(0, 16)}Z.\n\n${top(people)}`,
     ...past.map(
       (w) =>
         `## Winners, week of ${weekFrom(w.week as string)}\n\n${top(w.people)}`,
