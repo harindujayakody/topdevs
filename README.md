@@ -46,6 +46,9 @@
 - This week's ranking, with a countdown, points gained today and arrows for places gained or lost against last week.
 - The top 10 from each of the last four weeks.
 - Each person's most used language, counted by repositories, and their progress against last week.
+- Today's best, ranked only by points earned since midnight in Sri Lanka.
+- New members: everyone who joined with GitHub in the last 30 days.
+- What each person's commits, pull requests, issues and reviews grew by today.
 - The best and current streaks.
 - The all-time top 100 by commits, pull requests, issues, stars or followers.
 - The 100 most starred projects with their owners, and the top five in each profile.
@@ -128,6 +131,7 @@ The Worker reads rankings from D1 and refreshes them with three jobs, all runnin
 | `/api/board` | This week's top 100 and the totals | 20 minutes |
 | `/api/board/all` | Everyone active or pending, loaded for search, filters and "Show more" | 30 minutes |
 | `/api/projects` | The 100 most starred projects | 1 hour |
+| `/api/board/new` | Who joined with GitHub in the last 30 days | 20 minutes |
 | `/api/board/dormant` | Dormant people | 1 hour |
 | `/api/records` | The top 100 for each all-time total and streak | 6 hours |
 | `/api/weeks` | The live week and up to four finished weeks | 15 minutes |

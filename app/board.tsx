@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { number, read, type Column, type Entry } from "./data";
+import { number, read, WORK, type Column, type Entry } from "./data";
 import { Leaders } from "./leaders";
 import {
   Avatar,
@@ -29,8 +29,9 @@ export function Board({
   columns,
   title,
   leaders = false,
-  reasons = false,
+  reasons,
   byRank = false,
+  tags = byRank,
   filter = "",
   more,
   empty,
@@ -41,8 +42,11 @@ export function Board({
   // On phones, shares a line with the choice of column.
   title?: string;
   leaders?: boolean;
-  reasons?: boolean;
+  // Heads the column that shows what earned the points.
+  reasons?: string;
   byRank?: boolean;
+  // Mark dormant people.
+  tags?: boolean;
   filter?: string;
   // Set while only the first part of the list is loaded.
   more?: () => void;
@@ -134,8 +138,8 @@ export function Board({
                   Language
                 </th>
                 {reasons && (
-                  <th className="hidden w-48 py-3 text-left font-semibold xl:table-cell">
-                    Earned this week
+                  <th className="hidden w-60 py-3 text-left font-semibold xl:table-cell">
+                    {reasons}
                   </th>
                 )}
                 {columns.map((c) => (
@@ -149,7 +153,7 @@ export function Board({
                           : "descending"
                     }
                     className={cn(
-                      "w-18 pr-3 sm:w-26 text-right font-semibold sm:pr-4 md:w-28 lg:w-26",
+                      "w-18 pr-3 sm:w-26 text-right font-semibold sm:pr-4 md:w-28 lg:w-26 xl:w-24",
                       key !== c.key && "hidden lg:table-cell",
                     )}
                   >
@@ -188,6 +192,7 @@ export function Board({
                             medal &&
                               "grid size-8 place-items-center rounded-full bg-metal text-ink",
                             !p.rank && "text-muted-foreground",
+                            p.rank! > 99 && "max-sm:text-sm",
                           )}
                         >
                           {p.rank || "–"}
@@ -215,7 +220,7 @@ export function Board({
                             <span className="flex max-w-3/5 shrink-0 md:hidden">
                               <Language name={p.languages?.[0]} />
                             </span>
-                            {byRank && p.dormant && <DormantTag />}
+                            {tags && p.dormant && <DormantTag />}
                           </span>
                           {reasons && !!p.rank && (
                             <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm lg:hidden">
@@ -234,19 +239,25 @@ export function Board({
                       <Language name={p.languages?.[0]} />
                     </td>
                     {reasons && (
-                      <td className="hidden py-3 pr-4 text-sm xl:table-cell">
+                      <td className="hidden py-3 pr-3 text-xs whitespace-nowrap xl:table-cell">
                         {!!p.rank && (
                           <>
-                            <Gains p={p} />
-                            <span className="mt-0.5 block text-xs">
-                              <Progress race={p.race} />
-                            </span>
+                            <Gains
+                              p={p}
+                              className="flex flex-nowrap gap-x-2 [&_svg]:size-3.5"
+                            />
+                            {!!p.race?.[1] && (
+                              <span className="mt-0.5 block">
+                                <Progress race={p.race} />
+                              </span>
+                            )}
                           </>
                         )}
                       </td>
                     )}
-                    {columns.map((c, i) => {
+                    {columns.map((c) => {
                       const n = read(p, c.key);
+                      const added = p.today?.[WORK.indexOf(c.key)];
                       return (
                         <td
                           key={c.key}
@@ -258,16 +269,30 @@ export function Board({
                           )}
                         >
                           {n == null ? (
-                            <span className="font-sans text-sm font-normal text-muted-foreground">
-                              Pending
+                            <span className="text-sm font-normal text-muted-foreground">
+                              –<span className="sr-only"> Not known yet</span>
+                            </span>
+                          ) : c.date ? (
+                            <span className="text-sm whitespace-nowrap">
+                              {new Date(n).toLocaleDateString("en-GB", {
+                                day: "numeric",
+                                month: "short",
+                                timeZone: "Asia/Colombo",
+                              })}
                             </span>
                           ) : (
                             number(n)
                           )}
-                          {i === 0 && !!p.gained && (
+                          {c.key === "points" && !!p.gained && (
                             <span className="block text-xs font-bold whitespace-nowrap text-up">
                               +{number(p.gained)}
                               <span className="max-sm:sr-only"> today</span>
+                            </span>
+                          )}
+                          {!!added && (
+                            <span className="block text-xs text-up">
+                              +{number(added)}
+                              <span className="sr-only"> today</span>
                             </span>
                           )}
                         </td>

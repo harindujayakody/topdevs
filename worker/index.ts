@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./schema";
 import query from "./query";
 import { claim, github, type Env } from "./github";
-import { board, dormant, everyone, join, llms, person, projects, records } from "./lists";
+import { board, dormant, everyone, join, llms, members, person, projects, records } from "./lists";
 import { expire, saved, text, type Source } from "./saved";
 import { countOne, countWeek, weeks } from "./weeks";
 import { streaks } from "../app/points";
@@ -27,6 +27,7 @@ const LISTS: Record<string, List> = {
   "/api/weeks": { ttl: 900, fresh: 60, build: async (e) => text(JSON.stringify(await weeks(e))) },
   "/api/board/all": { ttl: 1800, fresh: 300, parts: true, build: () => everyone() },
   "/api/board/dormant": { ttl: 3600, fresh: 300, parts: true, build: dormant },
+  "/api/board/new": { ttl: 1200, fresh: 60, build: async (e) => text(await members(e)) },
   "/api/projects": { ttl: 3600, fresh: 300, build: async (e) => text(await projects(e)) },
   "/api/records": { ttl: 21600, fresh: 300, build: async (e) => text(await records(e)) },
   "/api/llms.txt": { ttl: 1800, fresh: 300, build: async (e) => text(await llms(e)) },
