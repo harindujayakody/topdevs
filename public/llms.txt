@@ -20,6 +20,10 @@
 - [Top projects](https://topdevs.web.app/#projects): the 100 most starred projects, with their owners
 - [FAQs](https://topdevs.web.app/#faq)
 
+## Best Sri Lankan developers this week
+
+- [Live top 10 and recent winners](https://topdevs.infiax.workers.dev/api/llms.txt): this file with the current names and points added, kept up to date automatically
+
 ## Data
 
 JSON, no key needed. Please cache it: the lists change every 5 to 30 minutes.
