@@ -1,7 +1,7 @@
 "use client";
 import { Star } from "lucide-react";
 import { cn } from "cn";
-import { Avatar, Language } from "./parts";
+import { Avatar, Language, Verified } from "./parts";
 import { number, type Project } from "./data";
 
 export function Projects({
@@ -56,7 +56,10 @@ export function Projects({
                 className="flex min-w-0 items-center gap-2 font-medium after:absolute after:inset-0"
               >
                 <Avatar p={p} className="size-6" />
-                <span className="truncate">{p.name || p.login}</span>
+                <span className="truncate">
+                  {p.name || p.login}
+                  <Verified p={p} />
+                </span>
               </button>
               <Language name={p.language} />
             </p>

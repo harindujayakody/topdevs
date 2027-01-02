@@ -1,6 +1,7 @@
 import { ListOrdered } from "lucide-react";
 import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
+import { BottomBar, Drawer } from "../drawer";
 import { Brand, Footer, StarLink } from "../frame";
 import { number, RULES } from "../points";
 import { Factors } from "../rules";
@@ -9,7 +10,7 @@ import Theme from "../theme";
 const title =
   "Ranking Factors: How Sri Lankan Top Developers Are Scored | TopDevs";
 const description =
-  "How TopDevs scores Sri Lankan top developers: points for commits, pull requests, issues, code reviews and daily streaks, and how the ranking differs from the weekly race.";
+  "How TopDevs scores Sri Lankan top developers: points for commits, pull requests, issues, code reviews and daily streaks, the weekly limits, and how each week starts and ends.";
 const images = ["/opengraph-image.png"];
 export const metadata: Metadata = {
   title,
@@ -35,69 +36,36 @@ const counted: Record<(typeof RULES)[number]["key"], string> = {
   streak:
     "Days in a row with a contribution on your public GitHub calendar. The first day earns 5, the next 10, up to 35 on day seven, so a full week is worth 140. Miss a day and you start again from 5, as everyone does each Monday. Counts from Monday 4 January 2027.",
 };
-const differences = [
+const week = [
   [
-    "Counts from",
-    "31 December 2026",
-    "Monday, 12:00 AM. The first race began on 31 December 2026",
+    "It starts",
+    "Monday at 12:00 AM, Sri Lanka time, from zero for everyone. The first week began late, on 31 December 2026.",
   ],
-  ["Starts again", "Never", "Every Monday"],
-  ["Your points", "Every week added together", "This week only"],
+  ["It ends", "Sunday at 11:59 PM. The top 10 go to Past winners."],
   [
-    "Arrows compare with",
-    "Your place when the week began",
-    "Your place in last week’s race",
+    "Arrows",
+    "Your place now against your final place last week. There are none until you have both.",
   ],
-  ["Who is listed", "Everyone active", "The top 100"],
-  [
-    "When the week ends",
-    "The total carries on",
-    "The top 10 go to Past winners",
-  ],
+  ["Points today", "What you have earned since midnight, shown in green."],
+  ["Who is listed", "Everyone with public activity in the last 60 days."],
 ];
-// An invented person's first three weeks, in the order of RULES.
-const example = [
-  [90, 8, 5, 10, 75],
-  [40, 4, 0, 6, 30],
-  [240, 12, 4, 6, 140],
-];
-const scores = example.map((week) =>
-  RULES.reduce(
-    (sum, r, i) => sum + Math.min(week[i], r.max ?? Infinity) * r.each,
-    0,
-  ),
+// An invented person's week, in the order of RULES.
+const example = [240, 12, 4, 6, 140];
+const earned = RULES.map(
+  (r, i) => Math.min(example[i], r.max ?? Infinity) * r.each,
 );
-const totals = scores.map((_, i) =>
-  scores.slice(0, i + 1).reduce((a, b) => a + b),
-);
-const share = (n: number) => `${(n / totals[totals.length - 1]) * 100}%`;
-const last = example[example.length - 1];
-
-function Bar({ before = 0, score }: { before?: number; score: number }) {
-  return (
-    <span aria-hidden className="flex h-7 gap-0.5">
-      {!!before && (
-        <span
-          className="rounded-sm bg-(--heat-1)"
-          style={{ width: share(before) }}
-        />
-      )}
-      <span
-        className="rounded-sm bg-(--heat-3)"
-        style={{ width: share(score) }}
-      />
-    </span>
-  );
-}
+const total = earned.reduce((a, b) => a + b);
 
 export default function RankingFactors() {
   return (
     <>
       <header className="sticky top-0 z-40 border-b bg-background">
-        <nav className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6">
+        <nav className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 max-md:pr-2 sm:px-6">
           <Brand />
           <StarLink />
-          <Theme />
+          <span className="max-md:hidden">
+            <Theme />
+          </span>
           <Button asChild variant="outline" className="font-semibold">
             <a href="/">
               <ListOrdered />
@@ -106,17 +74,17 @@ export default function RankingFactors() {
               </span>
             </a>
           </Button>
+          <Drawer />
         </nav>
       </header>
       <main className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 [&_h2]:text-3xl [&_h2]:text-balance">
-        <section className="pt-10 pb-12 lg:pt-16">
-          <h1 className="text-4xl leading-[1.05] font-extrabold sm:text-6xl">
+        <section className="pt-8 pb-10 lg:pt-14">
+          <h1 className="text-3xl leading-[1.05] font-extrabold sm:text-5xl">
             Ranking factors
           </h1>
           <p className="mt-5 max-w-prose text-lg text-muted-foreground">
-            The Ranking and This week score the same work with the same points.
-            The difference is time: This week starts from zero every Monday, and
-            the Ranking adds every week together.
+            Points come from your public GitHub work since Monday. The most
+            points lead, and next Monday everyone starts from zero again.
           </p>
         </section>
 
@@ -135,96 +103,61 @@ export default function RankingFactors() {
           <div className="lg:pt-17">
             <Factors />
             <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
-              The limits apply per person, each week, in both lists. They stop
-              automated work from deciding who leads.
+              The limits apply per person, each week. They stop automated work
+              from deciding who leads.
             </p>
           </div>
         </section>
 
-        <section className="border-t py-12">
-          <h2>Ranking and This week, side by side</h2>
-          <div className="mt-6 overflow-hidden rounded-md border bg-card">
-            <table className="w-full table-fixed text-left text-sm sm:text-base">
-              <thead className="border-b bg-muted">
-                <tr>
-                  <td className="w-[28%] sm:w-1/4" />
-                  <th scope="col" className="p-3 font-semibold sm:px-6">
-                    Ranking
-                  </th>
-                  <th scope="col" className="p-3 font-semibold sm:px-6">
-                    This week
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {differences.map(([name, ranking, week]) => (
-                  <tr key={name} className="border-b align-top last:border-0">
-                    <th
-                      scope="row"
-                      className="py-3.5 pl-3 font-normal text-muted-foreground sm:pl-6"
-                    >
-                      {name}
-                    </th>
-                    <td className="p-3.5 px-3 sm:px-6">{ranking}</td>
-                    <td className="p-3.5 px-3 sm:px-6">{week}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <section className="grid gap-x-16 gap-y-10 border-t py-12 lg:grid-cols-2">
+          <div>
+            <h2>How a week works</h2>
+            <dl className="mt-6 max-w-prose space-y-4">
+              {week.map(([name, text]) => (
+                <div key={name}>
+                  <dt className="font-semibold">{name}</dt>
+                  <dd className="text-muted-foreground">{text}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-        </section>
-
-        <section className="border-t py-12">
-          <h2>The same three weeks in both lists</h2>
-          <p className="mt-3 max-w-prose text-muted-foreground">
-            An example developer makes {last[0]} commits, {last[1]} pull
-            requests, {last[2]} issues and {last[3]} reviews in week 3, and is
-            active all seven days. The first {RULES[0].max} commits count, so
-            the week is worth{" "}
-            <span className="font-mono whitespace-nowrap text-foreground">
-              {RULES.map(
-                (r, i) => Math.min(last[i], r.max ?? Infinity) * r.each,
-              ).join(" + ")}{" "}
-              = {number(scores[2])}
-            </span>
-            .
-          </p>
-          <div className="mt-8 grid gap-x-16 gap-y-10 lg:grid-cols-2">
-            {(["This week", "Ranking"] as const).map((list) => (
-              <div key={list}>
-                <h3 className="text-xl">{list}</h3>
-                <ol className="mt-4 space-y-3">
-                  {scores.map((score, i) => {
-                    const before = list === "Ranking" ? totals[i] - score : 0;
-                    return (
-                      <li
-                        key={i}
-                        className="grid grid-cols-[4rem_1fr_4rem] items-center gap-3"
-                      >
-                        <span className="text-sm text-muted-foreground">
-                          Week {i + 1}
-                        </span>
-                        <Bar before={before} score={score} />
-                        <span className="text-right font-mono text-lg font-extrabold">
-                          {number(before + score)}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ol>
+          <div>
+            <h2>An example week</h2>
+            <p className="mt-6 max-w-prose text-muted-foreground">
+              A developer makes {example[0]} commits, opens {example[1]} pull
+              requests and {example[2]} issues, submits {example[3]} reviews and
+              is active all seven days. Only the first {RULES[0].max} commits
+              count.
+            </p>
+            <div aria-hidden className="mt-6 flex h-8 gap-0.5">
+              {RULES.map((r, i) => (
+                <span
+                  key={r.key}
+                  className="min-w-1 rounded-sm"
+                  style={{ flexGrow: earned[i], background: `var(--${r.key})` }}
+                />
+              ))}
+            </div>
+            <dl className="mt-4 divide-y">
+              {RULES.map((r, i) => (
+                <div key={r.key} className="flex items-center gap-3 py-2">
+                  <dt className="flex flex-1 items-center gap-2.5">
+                    <span
+                      aria-hidden
+                      className="size-3 rounded-full"
+                      style={{ background: `var(--${r.key})` }}
+                    />
+                    {r.label}
+                  </dt>
+                  <dd className="font-mono font-bold">{number(earned[i])}</dd>
+                </div>
+              ))}
+              <div className="flex justify-between py-3 text-lg">
+                <dt className="font-semibold">Points that week</dt>
+                <dd className="font-mono font-extrabold">{number(total)}</dd>
               </div>
-            ))}
+            </dl>
           </div>
-          <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-            <span className="flex items-center gap-2">
-              <span className="size-3 rounded-sm bg-(--heat-3)" />
-              Earned that week
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="size-3 rounded-sm bg-(--heat-1)" />
-              Carried over from earlier weeks
-            </span>
-          </p>
         </section>
 
         <section className="grid gap-x-16 gap-y-10 border-t pt-12 leading-relaxed text-muted-foreground lg:grid-cols-2 [&_h2]:mb-3 [&_h2]:text-foreground">
@@ -233,7 +166,7 @@ export default function RankingFactors() {
             <p>
               Stars, followers, past-year streaks and lifetime totals have their
               own lists, but they don’t change your rank. Private work is never
-              read. After 90 days without public activity, a profile moves to
+              read. After 60 days without public activity, a profile moves to
               Dormant and loses its rank until it is active again.
             </p>
           </div>
@@ -249,6 +182,7 @@ export default function RankingFactors() {
         </section>
       </main>
       <Footer />
+      <BottomBar />
     </>
   );
 }

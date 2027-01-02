@@ -16,16 +16,16 @@ TopDevs ranks public GitHub activity in Sri Lanka. It exists to get people to co
 
 ## Positioning
 
-A national board built from public GitHub data: people are listed without signing up, and joining confirms a listing.
+A national board built from public GitHub data: people are listed without signing up, and joining confirms a listing and adds a verified tick.
 
 ## Operating Context
 
 - Weeks run Monday 00:00 to Sunday 23:59 Sri Lanka time. Agreed by the owner.
 - Weekly points: commits 3, pull requests 5, issues 2, code reviews 3. At most 200 commits, 50 pull requests and 50 code reviews count per person each week. Agreed by the owner.
 - Streak points from 4 January 2027: 5 for the first day in a row, 10 for the second, up to 35 for the seventh. A missed day or a new Monday starts again from 5. Agreed by the owner.
-- Overall points add up every weekly race since 31 December 2026. Stars and followers earn nothing. The rule is in `app/points.ts`. Agreed by the owner.
+- There is one ranking, this week's race. It starts from zero every Monday, and finished weeks stay in the database. Stars and followers earn nothing. The rule is in `app/points.ts`. Agreed by the owner.
 - The first weekly race counts from 31 December 2026, and there are no winners from before it. Agreed by the owner.
-- People with no activity in 90 days are Dormant: unranked and listed in their own tab, with a tag in the all-time list.
+- People with no activity in 60 days are Dormant: unranked and listed in their own tab, with a tag in the all-time list.
 
 ## Capabilities and Constraints
 
@@ -48,7 +48,8 @@ Public GitHub data only. Never invent prizes, sponsors, user counts or testimoni
 
 1. Say how every number is earned.
 2. Reward recent work, not only long history.
-3. Never imply that a listed person signed up or is verified.
+3. Never imply that a listed person signed up or is verified, unless they joined with GitHub.
+4. Anyone can remove themselves, without waiting for the owner.
 
 ## Accessibility & Inclusion
 

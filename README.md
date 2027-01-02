@@ -43,20 +43,20 @@
 
 ## What the leaderboard shows
 
-- The overall ranking since 31 December 2026, with arrows for places gained or lost since Monday.
-- This week's race, with a countdown to the finish.
+- This week's ranking, with a countdown, points gained today and arrows for places gained or lost against last week.
 - The top 10 from each of the last four weeks.
 - Each person's most used language, counted by repositories, and their progress against last week.
 - The best and current streaks.
 - The all-time top 100 by commits, pull requests, issues, stars or followers.
 - The 100 most starred projects with their owners, and the top five in each profile.
-- A separate Dormant list for people with no activity in the last 90 days.
+- A separate Dormant list for people with no activity in the last 60 days.
+- A verified tick for everyone who joined with GitHub.
 
 The site opens in dark mode and remembers if you switch to light.
 
 ## How Sri Lankan developers are ranked
 
-Everyone started from zero on 31 December 2026. Each week's points add to the overall ranking.
+The ranking is a weekly race. Everyone starts from zero each Monday.
 
 | Activity | Points | Most that count in a week |
 |---|---|---|
@@ -68,13 +68,13 @@ Everyone started from zero on 31 December 2026. Each week's points add to the ov
 
 A missed day starts the streak again from 5, and so does every Monday. The limits stop sheer volume from winning. Stars and followers earn no points but have their own all-time lists. Stars come from a person's top 100 public non-fork repositories. Points measure public activity, not skill. The rule lives in `app/points.ts`, which the Worker and the site share.
 
-The [ranking factors page](https://topdevs.web.app/ranking-factors) shows how the overall ranking differs from the weekly race. Arrows compare someone's place now with their place when the week began. A streak is a run of days with at least one contribution, counted over the past 365 days.
+The [ranking factors page](https://topdevs.web.app/ranking-factors) explains each rule and how a week runs. Arrows compare someone's place now with their final place last week. A streak is a run of days with at least one contribution, counted over the past 365 days.
 
 A week runs from Monday 00:00 to Sunday 23:59, Sri Lanka time. GitHub counts whole days and may date work by UTC, so the final count starts at 05:30 on Monday. Each finished week's top 10 is saved once, by numeric GitHub ID, and isn't recounted. The first race opened partway through its week, on 31 December 2026, and nothing earlier is kept. The all-time list uses raw totals with no score.
 
 ## Join, correct or remove a profile
 
-To join, choose "Join with GitHub" on [the site](https://topdevs.web.app). To correct or remove a listing, [open an issue](https://github.com/harindujayakody/topdevs/issues/new) with the public handle. Issues are public, so leave out passwords and private details.
+To join, choose "Join with GitHub" on [the site](https://topdevs.web.app). To correct a listing, [open an issue](https://github.com/harindujayakody/topdevs/issues/new) with the public handle. Issues are public, so leave out passwords and private details.
 
 ## Data and consent
 
@@ -82,7 +82,7 @@ The dataset came from GitHub's public API, public repository records and the [De
 
 Most people were added from these public sources and did not sign up. A listing doesn't mean the person endorses TopDevs or has a verified location.
 
-**To opt out, [open an issue](https://github.com/harindujayakody/topdevs/issues/new?title=Opt%20out) with your GitHub handle.**
+**To opt out, [post the ready-made issue](https://github.com/harindujayakody/topdevs/issues/new?template=opt-out.md) from the account you want removed.** It happens automatically within a minute or two. A GitHub Action tells the Worker, which asks GitHub who opened the issue and removes only that account: its profile, points and sign-in details. We keep the numeric GitHub ID so the profile isn't added again. Joining with GitHub brings it back.
 
 ## Tech stack
 
@@ -124,12 +124,13 @@ The Worker reads rankings from D1 and refreshes them with two jobs, both running
 
 | Public endpoint | Returns | Cached for |
 |---|---|---|
-| `/api/board` | The top 100 and the totals | 15 minutes |
+| `/api/board` | This week's top 100 and the totals | 15 minutes |
 | `/api/board/all` | Everyone active or pending, loaded for search, filters and "Show more" | 15 minutes |
 | `/api/projects` | The 100 most starred projects | 30 minutes |
 | `/api/board/dormant` | Dormant people | 1 hour |
 | `/api/records` | The top 100 for each all-time total and streak | 30 minutes |
 | `/api/weeks` | The live week and up to four finished weeks | 5 minutes |
+| `/api/llms.txt` | [llms.txt](https://topdevs.web.app/llms.txt) with this week's top 10 and recent winners | 15 minutes |
 | `/api/person/<login>` | One person's contributions and lifetime totals | 6 hours |
 
 Those times are for Cloudflare's shared copy. Browsers also keep each list for 1 to 5 minutes and a person for an hour, then show the old copy while fetching a new one. Joining clears the shared lists.

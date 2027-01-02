@@ -1,0 +1,120 @@
+import { ChevronDown } from "lucide-react";
+import { OPT_OUT, REPO } from "./views";
+
+const questions: {
+  ask: string;
+  answer: string;
+  link?: [string, string];
+}[] = [
+  {
+    ask: "How are Sri Lankan developers ranked?",
+    answer:
+      "By points earned this week from public GitHub work: 3 per commit, 5 per pull request, 2 per issue and 3 per code review. From 4 January 2027, days in a row also earn points. Everyone starts from zero each Monday.",
+    link: ["See every ranking factor", "/ranking-factors"],
+  },
+  {
+    ask: "When does the week start and end?",
+    answer:
+      "It starts on Monday at 12:00 AM and ends on Sunday at 11:59 PM, Sri Lanka time. The top 10 then move to Past winners after a final count on Monday morning.",
+  },
+  {
+    ask: "What does the tick next to a name mean?",
+    answer:
+      "That person signed in with GitHub, so the account is theirs. It doesn’t confirm where they live or how skilled they are. Choose Join with GitHub to get yours.",
+  },
+  {
+    ask: "I never signed up. Why am I listed?",
+    answer:
+      "Most people were added from public GitHub data. We only read public activity, never private repositories.",
+  },
+  {
+    ask: "How do I remove my profile?",
+    answer:
+      "Post the ready-made opt-out issue from your own GitHub account. Your profile is removed automatically within a minute or two and won’t be added again. Nobody else can remove you.",
+    link: ["Open the opt-out issue", OPT_OUT],
+  },
+  {
+    ask: "Why don’t my latest commits show?",
+    answer:
+      "Everyone is recounted in turn, which takes up to two hours. Commits count on a repository’s main branch, and commits in forks don’t count.",
+  },
+  {
+    ask: "What is a dormant profile?",
+    answer:
+      "One with no public activity in the last 60 days. It has no points or rank until there is new activity. We check weekly, or you can join with GitHub to return right away.",
+  },
+  {
+    ask: "Do stars and followers earn points?",
+    answer:
+      "No. They have their own all-time lists, and the most starred repositories are in Top projects.",
+  },
+  {
+    ask: "Is TopDevs part of GitHub?",
+    answer:
+      "No. It’s an independent project that uses GitHub’s public data, and its source is public.",
+    link: ["View the source", REPO],
+  },
+];
+const facts = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: questions.map(({ ask, answer }) => ({
+    "@type": "Question",
+    name: ask,
+    acceptedAnswer: { "@type": "Answer", text: answer },
+  })),
+};
+export function Faq() {
+  return (
+    <section
+      id="faq"
+      className="mt-16 grid scroll-mt-20 gap-x-12 gap-y-5 border-t pt-10 lg:mt-20 lg:grid-cols-[1fr_2fr]"
+    >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(facts) }}
+      />
+      <div>
+        <h2 className="text-2xl sm:text-3xl">Frequently asked questions</h2>
+        <p className="mt-3 max-w-prose text-muted-foreground">
+          How the Sri Lankan top developers list works. Something else?{" "}
+          <a
+            className="text-foreground underline underline-offset-4"
+            href={REPO + "/issues/new"}
+          >
+            Ask in an issue
+          </a>
+          .
+        </p>
+      </div>
+      <div className="divide-y rounded-lg border bg-card">
+        {questions.map(({ ask, answer, link }) => (
+          <details key={ask} name="faq" className="group">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-4 font-semibold hover:bg-muted sm:px-6 [&::-webkit-details-marker]:hidden">
+              {ask}
+              <ChevronDown
+                aria-hidden
+                className="size-5 shrink-0 text-muted-foreground transition-transform duration-300 group-open:rotate-180"
+              />
+            </summary>
+            <p className="max-w-prose px-4 pb-5 leading-relaxed text-muted-foreground sm:px-6">
+              {answer}
+              {link && (
+                <>
+                  {" "}
+                  <a
+                    className="text-foreground underline underline-offset-4"
+                    href={link[1]}
+                  >
+                    {link[0]}
+                  </a>
+                  .
+                </>
+              )}
+            </p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}

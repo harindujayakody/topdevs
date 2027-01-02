@@ -46,7 +46,11 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image" },
 };
-export const viewport: Viewport = { themeColor: "#010409" };
+export const viewport: Viewport = {
+  themeColor: "#010409",
+  // The bottom bar reaches past the home indicator.
+  viewportFit: "cover",
+};
 const facts = {
   "@context": "https://schema.org",
   "@type": "WebSite",
