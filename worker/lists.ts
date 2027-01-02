@@ -1,5 +1,6 @@
 import { github, placeholder, type Env } from "./github";
 import { today, weeks, weekStart } from "./weeks";
+import type { Source } from "./saved";
 import { RULES, weekFrom } from "../app/points";
 
 const field = (name: string) => `(d.profile->>'${name}')`;
@@ -7,56 +8,67 @@ const DORMANT = "json_extract(d.profile,'$.dormant') IS";
 const PERSON =
   "'login',d.login,'id',d.gid,'name',d.profile->>'name','languages',json(coalesce(d.profile->'top_languages','[]')),'verified',d.source='joined'";
 const counted = ({ key, max }: (typeof RULES)[number]) =>
-  max ? `min(${key},${max})` : key;
+  max ? `min(t.${key},${max})` : `t.${key}`;
 const ZEROS = JSON.stringify(RULES.map(() => 0));
-const ORDER = "points DESC,prs DESC,commits DESC,gid";
-// This week's race. ?1 is this week, ?2 last week and ?3 today.
+// Everyone who isn't dormant, with this week's race. Only people with points in either week are ranked, and every join is
+// on an index: D1 counts each row it touches, and a window function or a join on a subquery over everyone touches far more.
 // SQLite builds the JSON as text: parsing thousands of people here would exceed the CPU limit.
-const RANKING = `WITH l AS MATERIALIZED(SELECT gid,points,row_number() OVER (ORDER BY ${ORDER}) place FROM weekly WHERE week=?2
-),s AS MATERIALIZED(
-SELECT d.gid,d.updated,d.profile IS NOT NULL ready,d.profile->'top_languages' languages,
-coalesce(t.points,0) points,coalesce(t.prs,0) prs,coalesce(t.commits,0) commits,l.place was,
-json_object(${PERSON},'points',coalesce(t.points,0),${RULES.map(({ key }) => `'${key}',coalesce(t.${key},0)`).join()},
-'counted',json(iif(t.gid IS NULL,'${ZEROS}',json_array(${RULES.map(counted).join()}))),'gained',iif(t.day=?3,max(t.points-t.start,0),0),'race',json_array(coalesce(t.points,0),coalesce(l.points,0))) person
-FROM developers d LEFT JOIN weekly t ON t.week=?1 AND t.gid=d.gid LEFT JOIN l ON l.gid=d.gid WHERE d.login NOT LIKE '${placeholder}%' AND ${DORMANT} NOT 1
-),r AS MATERIALIZED(SELECT *,row_number() OVER (ORDER BY ${ORDER}) place FROM s),
-j AS (SELECT place,json_set(person,'$.rank',iif(points>0,place,0),'$.was',iif(points>0,was,NULL)) person FROM r ORDER BY place)`;
-const ranking = (e: Env, sql: string, now: number) =>
-  e.DB.prepare(`${RANKING} ${sql}`).bind(
-    weekStart(now),
-    weekStart(now, 1),
-    today(now),
-  );
+const LISTED = `d.login NOT LIKE '${placeholder}%' AND ${DORMANT} NOT 1`;
+function ranking(now: number) {
+  const week = weekStart(now);
+  const last = weekStart(now, 1);
+  const people = (place: string, was: string, from: string) => ({
+    person: `json_object(${PERSON},'points',coalesce(t.points,0),${RULES.map(({ key }) => `'${key}',coalesce(t.${key},0)`).join()},
+'counted',json(iif(t.gid IS NULL,'${ZEROS}',json_array(${RULES.map(counted).join()}))),'gained',iif(t.day='${today(now)}',max(t.points-t.start,0),0),
+'race',json_array(coalesce(t.points,0),coalesce(l.points,0)),'rank',${place},'was',${was})`,
+    from: `FROM ${from} LEFT JOIN weekly t ON t.week='${week}' AND t.gid=d.gid LEFT JOIN weekly l ON l.week='${last}' AND l.gid=d.gid WHERE ${LISTED}`,
+  });
+  const rest = people("0", "NULL", "developers d");
+  rest.from += " AND coalesce(t.points,0)=0 AND coalesce(l.points,0)=0";
+  return {
+    places: `WITH p AS MATERIALIZED(
+SELECT gid,max(iif(week='${week}',place,0)) place,max(iif(week='${last}',place,0)) was FROM (
+SELECT w.week,w.gid,row_number() OVER (PARTITION BY w.week ORDER BY w.points DESC,w.prs DESC,w.commits DESC,w.gid) place
+FROM weekly w CROSS JOIN developers d ON d.gid=w.gid WHERE w.week IN ('${week}','${last}') AND w.points>0 AND (w.week='${last}' OR ${LISTED})) GROUP BY gid)`,
+    // Anyone with points in either week, then everyone else.
+    racing: people(
+      "p.place",
+      "iif(p.place,nullif(p.was,0),NULL)",
+      "p CROSS JOIN developers d ON d.gid=p.gid",
+    ),
+    rest,
+  };
+}
 
 export async function board(e: Env, ready: boolean, now = Date.now()) {
-  const row = (await ranking(
-    e,
-    `SELECT (SELECT json_group_array(json(person)) FROM (SELECT person FROM j LIMIT 100)) people,
-(SELECT count(*) FROM s WHERE points>0) ranked,(SELECT count(*) FROM s) total,(SELECT count(*) FROM s WHERE NOT ready) pending,(SELECT max(updated) FROM s) updated,
-(SELECT json_group_array(value) FROM (SELECT DISTINCT l.value FROM s,json_each(s.languages) l ORDER BY 1)) languages`,
-    now,
-  ).first<Record<string, string | number | null>>())!;
-  return `{"ready":${ready},"ranked":${row.ranked},"total":${row.total},"pending":${row.pending},"updated":${JSON.stringify(row.updated)},"languages":${row.languages},"people":${row.people}}`;
+  const { places, racing, rest } = ranking(now);
+  const [top, totals] = await e.DB.batch<Record<string, string | number | null>>([
+    e.DB.prepare(
+      `${places} SELECT json_group_array(json(person)) people FROM (SELECT * FROM (SELECT ${racing.person} person ${racing.from} ORDER BY p.place=0,p.place LIMIT 100) UNION ALL SELECT * FROM (SELECT ${rest.person} ${rest.from} ORDER BY d.rowid LIMIT 100) LIMIT 100)`,
+    ),
+    e.DB.prepare(
+      `WITH s AS MATERIALIZED(SELECT count(*) total,count(t.gid) ranked,sum(d.profile IS NULL) pending,max(d.updated) updated,group_concat(DISTINCT d.profile->'top_languages') languages
+FROM developers d LEFT JOIN weekly t ON t.week=? AND t.gid=d.gid AND t.points>0 WHERE ${LISTED})
+SELECT total,ranked,coalesce(pending,0) pending,updated,(SELECT json_group_array(value) FROM (SELECT DISTINCT l.value FROM json_each('['||coalesce(s.languages,'')||']') k,json_each(k.value) l ORDER BY 1)) languages FROM s`,
+    ).bind(weekStart(now)),
+  ]);
+  const row = totals.results[0];
+  return `{"ready":${ready},"ranked":${row.ranked},"total":${row.total},"pending":${row.pending},"updated":${JSON.stringify(row.updated)},"languages":${row.languages},"people":${top.results[0].people}}`;
 }
 
 // In parts, as one D1 value cannot exceed 2 MB.
-const join = (parts: { part: string }[]) =>
-  `{"people":[${parts.map((r) => r.part).join()}]}`;
-export async function everyone(e: Env) {
-  const { results } = await ranking(
-    e,
-    "SELECT group_concat(person ORDER BY place) part FROM j GROUP BY place/1000 ORDER BY place/1000",
-    Date.now(),
-  ).all<{ part: string }>();
-  return join(results);
+export const join = (parts: string[]) => `{"people":[${parts.join()}]}`;
+export function everyone(now = Date.now()): Source {
+  const { places, racing, rest } = ranking(now);
+  return {
+    sql: `${places} SELECT 1+p.place/1000 part,group_concat(${racing.person} ORDER BY p.place=0,p.place) body ${racing.from} GROUP BY 1
+UNION ALL SELECT 1000+d.rowid/1000,group_concat(${rest.person}) ${rest.from} GROUP BY 1`,
+  };
 }
-export async function dormant(e: Env) {
-  const { results } = await e.DB.prepare(
-    `SELECT group_concat(json_object(${PERSON},'rank',0,'dormant',json('true'),'commits',${field("commits_this_year")},'prs',${field("prs_this_year")},'stars',${field("total_stars")},'followers',${field("followers")})) part
-FROM developers d WHERE d.login NOT LIKE '${placeholder}%' AND ${DORMANT} 1 GROUP BY d.rowid/1000`,
-  ).all<{ part: string }>();
-  return join(results);
-}
+export const dormant = (): Source => ({
+  sql: `SELECT 1+d.rowid/1000 part,group_concat(json_object(${PERSON},'rank',0,'dormant',json('true'),'commits',${field("commits_this_year")},'prs',${field("prs_this_year")},'stars',${field("total_stars")},'followers',${field("followers")})) body
+FROM developers d WHERE d.login NOT LIKE '${placeholder}%' AND ${DORMANT} 1 GROUP BY 1`,
+});
 
 // Equal numbers go to whoever has more lifetime commits, here and through the row order.
 // Everyone in the top 100 of at least one lifetime total or streak, dormant people included.
@@ -70,21 +82,21 @@ const RECORDS = {
   current: "(d.profile->>'current_streak')",
 };
 export async function records(e: Env) {
-  const keys = Object.keys(RECORDS);
   const part = await e.DB.prepare(
-    `WITH s AS MATERIALIZED(SELECT json_object(${PERSON},'dormant',json(iif(${DORMANT} 1,'true','false')),${Object.entries(
+    `SELECT group_concat(json_object(${PERSON},'dormant',json(iif(${DORMANT} 1,'true','false')),${Object.entries(
       RECORDS,
     )
       .map(([key, sql]) => `'${key}',${sql}`)
-      .join()}) person,${keys
+      .join()}) ORDER BY ${RECORDS.commits} DESC,d.rowid) part FROM developers d WHERE ${Object.values(
+      RECORDS,
+    )
       .map(
-        (key) =>
-          `row_number() OVER (ORDER BY ${RECORDS[key as keyof typeof RECORDS]} DESC,${RECORDS.commits} DESC,d.rowid) ${key}`,
+        (sql) =>
+          `d.rowid IN (SELECT d.rowid FROM developers d WHERE d.profile IS NOT NULL AND d.login NOT LIKE '${placeholder}%' ORDER BY ${sql} DESC,${RECORDS.commits} DESC,d.rowid LIMIT 100)`,
       )
-      .join()} FROM developers d WHERE d.profile IS NOT NULL AND d.login NOT LIKE '${placeholder}%')
-SELECT group_concat(person ORDER BY commits) part FROM s WHERE min(${keys.join()})<=100`,
+      .join(" OR ")}`,
   ).first<string>("part");
-  return `{"people":[${part || ""}]}`;
+  return join(part ? [part] : []);
 }
 
 // The most starred projects, as many per person as make it.
@@ -92,7 +104,7 @@ export async function projects(e: Env) {
   const { results } = await e.DB.prepare(
     `SELECT json_patch(json_object(${PERSON}),r.value) part FROM developers d,json_each(d.repos) r WHERE d.login NOT LIKE '${placeholder}%' ORDER BY r.value->>'stars' DESC,d.rowid,r.key LIMIT 100`,
   ).all<{ part: string }>();
-  return join(results);
+  return join(results.map((r) => r.part));
 }
 
 export async function person(e: Env, login: string) {
