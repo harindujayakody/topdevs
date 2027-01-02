@@ -1,6 +1,6 @@
 import { Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { OPT_OUT, REPO, views } from "./views";
+import { CONTRIBUTE, OPT_OUT, REPO, views } from "./views";
 
 // The parts every page shares.
 export function Brand() {
@@ -79,6 +79,7 @@ const groups: [string, [string, string][]][] = [
     "Project",
     [
       ["Source on GitHub", REPO],
+      ["Contribute", CONTRIBUTE],
       ["llms.txt", "/llms.txt"],
     ],
   ],

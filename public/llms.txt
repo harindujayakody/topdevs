@@ -36,5 +36,6 @@ JSON, no key needed. Please cache it: the busiest lists are rebuilt every 15 to 
 ## About
 
 - [Source code and method](https://github.com/harindujayakody/topdevs)
+- [Contribute](https://github.com/harindujayakody/topdevs/blob/main/CONTRIBUTING.md): fork and open a pull request
 - [Opt out](https://github.com/harindujayakody/topdevs/issues/new?template=opt-out.md): automatic when posted from the listed account
 - [Correct a listing](https://github.com/harindujayakody/topdevs/issues/new)

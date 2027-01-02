@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { cn } from "cn";
 import { ChevronDown } from "lucide-react";
-import { OPT_OUT, REPO } from "./views";
+import { CONTRIBUTE, OPT_OUT, REPO } from "./views";
 
 const questions: {
   ask: string;
@@ -55,6 +55,12 @@ const questions: {
     answer:
       "No. It’s an independent project that uses GitHub’s public data, and its source is public.",
     link: ["View the source", REPO],
+  },
+  {
+    ask: "Can I help build TopDevs?",
+    answer:
+      "Yes. Fork the repository on GitHub, make your change and open a pull request. Tests run on it automatically, and the owner reviews it before it goes in.",
+    link: ["Read the contribution guide", CONTRIBUTE],
   },
 ];
 const facts = {

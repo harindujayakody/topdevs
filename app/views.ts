@@ -17,5 +17,6 @@ export const views = [
   ["dormant", "Dormant", "Dormant", Moon],
 ] as const;
 export const REPO = "https://github.com/harindujayakody/topdevs";
+export const CONTRIBUTE = REPO + "/blob/main/CONTRIBUTING.md";
 // Opens a filled-in issue. Posting it from the listed account removes the profile automatically.
 export const OPT_OUT = REPO + "/issues/new?template=opt-out.md";
