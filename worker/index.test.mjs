@@ -19,7 +19,7 @@ buildSync({
 });
 const { default: worker } = await import("../.wrangler/worker.test.mjs");
 const { countWeek, weeks, weekStart } = await import("../.wrangler/weeks.test.mjs");
-const { streaks, streakPoints, weekFrom } = await import("../.wrangler/points.test.mjs");
+const { score, streaks, streakPoints, weekFrom } = await import("../.wrangler/points.test.mjs");
 const lists = await import("../.wrangler/lists.test.mjs");
 const proxy = await getPlatformProxy({ persist: false });
 const { DB } = proxy.env;
@@ -350,7 +350,7 @@ try {
   await countWeek(env, closed);
   let result = await weeks(env, closed);
   const winners = [
-    { week: "2027-01-04", people: [["renamed", 620], ["moved-again", 432]] },
+    { week: "2027-01-04", people: [["renamed", 670], ["moved-again", 448]] },
   ];
   const short = (r) =>
     r.past.map((w) => ({
@@ -367,8 +367,8 @@ try {
     board.people.map((p) => [p.login, p.points, p.rank, p.was, p.gained, p.race, p.verified]),
     [
       ["joiner", 611, 1, null, 11, [611, 0], 1],
-      ["moved-again", 3, 2, 2, 0, [3, 432], 0],
-      ["renamed", 0, 0, null, 0, [0, 620], 0],
+      ["moved-again", 3, 2, 2, 0, [3, 448], 0],
+      ["renamed", 0, 0, null, 0, [0, 670], 0],
       ["gone", 0, 0, null, 0, [0, 0], 0],
     ],
   );
@@ -402,6 +402,18 @@ try {
   assert.equal(streakPoints("2027-01-04", [1, 2, 3, 4, 5, 6, 7]), 140);
   assert.equal(streakPoints("2027-01-04", [1, 1, 0, 1]), 20);
   assert.equal(streakPoints("2026-12-28", [1, 1, 1, 1]), 0);
+
+  // At a limit, 9 and 10 past it, limits added together, the most a bonus can be, and the old rules before 4 January.
+  const points = (week, commits, prs = 0, issues = 0, reviews = 0) =>
+    Object.values(score(week, { commits, prs, issues, reviews, streak: 0 }));
+  const next = "2027-01-04";
+  assert.deepEqual(points(next, 200, 50, 50, 50), [1100, 0]);
+  assert.deepEqual(points(next, 209), [600, 0]);
+  assert.deepEqual(points(next, 210), [601, 1]);
+  assert.deepEqual(points(next, 204, 53, 53), [951, 1]);
+  assert.deepEqual(points(next, 700), [650, 50]);
+  assert.deepEqual(points(next, 9000, 900, 900, 900), [1150, 50]);
+  assert.deepEqual(points("2026-12-28", 700, 0, 56), [712, 0]);
 
   // Streaks: broken, still running today, and not yet counted today.
   assert.deepEqual(streaks([1, 1, 1, 0, 1]), { best: 3, current: 1 });

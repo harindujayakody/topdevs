@@ -1,10 +1,11 @@
 import { claim, github, type Env } from "./github";
 import {
   FIRST_WEEK,
-  RULES,
+  score,
   SRI_LANKA,
   streakPoints,
   weekFrom,
+  type Work,
 } from "../app/points";
 
 const DAY = 86_400_000;
@@ -19,21 +20,10 @@ export function weekStart(now: number, back = 0) {
 // Four finished weeks are kept, but nothing from before the first race.
 const oldest = (now: number) =>
   weekStart(now, 4) > FIRST_WEEK ? weekStart(now, 4) : FIRST_WEEK;
-const POINTS = RULES.map(({ key, each, max }) => {
-  const n = `(value->>'${key}')`;
-  return `${max ? `min(${n},${max})` : n}*${each}`;
-}).join("+");
 // Fewer people per request after each failure, as GitHub rejects heavy batches.
 const SIZES = [40, 10, 3, 1];
 type Row = { row: number; login: string; gid: string };
-type Count = {
-  gid: string;
-  commits: number;
-  prs: number;
-  issues: number;
-  reviews: number;
-  streak: number;
-};
+type Count = Work & { gid: string; points: number };
 
 // shortcut: ignored_repos are not excluded here, the caps limit what they can add.
 async function fetchCounts(e: Env, week: string, rows: Row[]) {
@@ -64,8 +54,7 @@ async function fetchCounts(e: Env, week: string, rows: Row[]) {
     const u = result.data["u" + i];
     if (String(u?.databaseId) !== r.gid) return missing.push(r);
     const c = u.contributionsCollection;
-    counts.push({
-      gid: r.gid,
+    const work: Work = {
       commits: c.totalCommitContributions,
       prs: c.totalPullRequestContributions,
       issues: c.totalIssueContributions,
@@ -76,7 +65,8 @@ async function fetchCounts(e: Env, week: string, rows: Row[]) {
           w.contributionDays.map((day: any) => day.contributionCount),
         ),
       ),
-    });
+    };
+    counts.push({ gid: r.gid, ...work, points: score(week, work).points });
   });
   return { counts, missing };
 }
@@ -89,7 +79,7 @@ export const today = (now: number) =>
 const save = (e: Env, week: string, counts: Count[], now: number) =>
   e.DB.prepare(
     `INSERT INTO weekly(week,gid,commits,prs,issues,reviews,streak,points,day)
-SELECT ?1,gid,commits,prs,issues,reviews,streak,points,?3 FROM (SELECT value->>'gid' gid,value->>'commits' commits,value->>'prs' prs,value->>'issues' issues,value->>'reviews' reviews,value->>'streak' streak,${POINTS} points FROM json_each(?2)) WHERE points>0
+SELECT ?1,gid,commits,prs,issues,reviews,streak,points,?3 FROM (SELECT value->>'gid' gid,value->>'commits' commits,value->>'prs' prs,value->>'issues' issues,value->>'reviews' reviews,value->>'streak' streak,value->>'points' points FROM json_each(?2)) WHERE points>0
 ON CONFLICT(week,gid) DO UPDATE SET start=iif(day IS excluded.day,start,points),day=excluded.day,commits=excluded.commits,prs=excluded.prs,issues=excluded.issues,reviews=excluded.reviews,streak=excluded.streak,points=excluded.points
 WHERE commits<>excluded.commits OR prs<>excluded.prs OR issues<>excluded.issues OR reviews<>excluded.reviews OR streak<>excluded.streak`,
   ).bind(week, JSON.stringify(counts), today(now));

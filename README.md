@@ -58,13 +58,14 @@ The site opens in dark mode and remembers if you switch to light.
 
 The ranking is a weekly race. Everyone starts from zero each Monday.
 
-| Activity | Points | Most that count in a week |
+| Activity | Points | Most at full points in a week |
 |---|---|---|
 | Commit | 3 | 200 |
 | Pull request | 5 | 50 |
-| Issue | 2 | No limit |
+| Issue | 2 | 50, from 4 January 2027 |
 | Code review | 3 | 50 |
 | Day in a row with a contribution, from 4 January 2027 | 5, 10, 15 and so on up to 35 on day seven | 140 points |
+| Work past those limits, from 4 January 2027 | 1 for every 10, all kinds added together | 50 points |
 
 A missed day starts the streak again from 5, and so does every Monday. The limits stop sheer volume from winning. Stars and followers earn no points but have their own all-time lists. Stars come from a person's top 100 public non-fork repositories. Points measure public activity, not skill. The rule lives in `app/points.ts`, which the Worker and the site share.
 

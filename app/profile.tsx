@@ -58,23 +58,39 @@ function Points({ p, ranked }: { p: Person; ranked: number }) {
   const [on, point] = useState("");
   const total = p.points || 1;
   let before = 0;
+  const part = (
+    key: string,
+    label: string,
+    n: number,
+    counted: number,
+    earned: number,
+  ) => {
+    const middle = ((before + earned / 2) / total) * 100;
+    before += earned;
+    return { key, label, n, counted, earned, middle };
+  };
   const parts = RULES.map((r, i) => {
     const n = read(p, r.key) || 0;
     const counted = p.counted?.[i] ?? n;
-    const earned = counted * r.each;
-    const middle = ((before + earned / 2) / total) * 100;
-    before += earned;
-    return { ...r, n, counted, earned, middle };
+    return part(r.key, r.label, n, counted, counted * r.each);
   });
+  // The rest of the total is the bonus for work past the limits.
+  const bonus = total - before;
+  if (p.points && bonus > 0) {
+    const extra = parts.reduce((sum, x) => sum + x.n - x.counted, 0);
+    parts.push(part("bonus", "Bonus", extra, extra, bonus));
+  }
   const shown = parts.find((x) => x.key === on);
   const count = (x: (typeof parts)[number]) =>
     x.key === "streak"
       ? "days in a row"
-      : (x.n > x.counted
-          ? `${number(x.counted)} of ${number(x.n)}`
-          : number(x.n)) +
-        " " +
-        (x.n === 1 ? x.label.slice(0, -1) : x.label).toLowerCase();
+      : x.key === "bonus"
+        ? `${number(x.n)} past the weekly limits`
+        : (x.n > x.counted
+            ? `${number(x.counted)} of ${number(x.n)}`
+            : number(x.n)) +
+          " " +
+          (x.n === 1 ? x.label.slice(0, -1) : x.label).toLowerCase();
   return (
     <section onPointerLeave={() => point("")}>
       <div className="flex items-baseline justify-between gap-3">
@@ -115,7 +131,12 @@ function Points({ p, ranked }: { p: Person; ranked: number }) {
           )}
         </div>
       </div>
-      <ul className="mt-2 grid grid-cols-2 gap-x-2 sm:grid-cols-5">
+      <ul
+        className={cn(
+          "mt-2 grid grid-cols-2 gap-x-2",
+          bonus > 0 ? "sm:grid-cols-3" : "sm:grid-cols-5",
+        )}
+      >
         {parts.map((x) => (
           <li key={x.key}>
             <button

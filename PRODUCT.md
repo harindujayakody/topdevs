@@ -23,6 +23,7 @@ A national board built from public GitHub data: people are listed without signin
 - Weeks run Monday 00:00 to Sunday 23:59 Sri Lanka time. Agreed by the owner.
 - Weekly points: commits 3, pull requests 5, issues 2, code reviews 3. At most 200 commits, 50 pull requests and 50 code reviews count per person each week. Agreed by the owner.
 - Streak points from 4 January 2027: 5 for the first day in a row, 10 for the second, up to 35 for the seventh. A missed day or a new Monday starts again from 5. Agreed by the owner.
+- From 4 January 2027: at most 50 issues count per week, and work past the limits earns 1 point for every 10, up to 50 a week. Agreed by the owner.
 - There is one ranking, this week's race. It starts from zero every Monday, and finished weeks stay in the database. Stars and followers earn nothing. The rule is in `app/points.ts`. Agreed by the owner.
 - The first weekly race counts from 31 December 2026, and there are no winners from before it. Agreed by the owner.
 - People with no activity in 60 days are Dormant: unranked and listed in their own tab, with a tag in the all-time list.

@@ -11,7 +11,7 @@ const questions: {
   {
     ask: "How are Sri Lankan developers ranked?",
     answer:
-      "By points earned this week from public GitHub work: 3 per commit, 5 per pull request, 2 per issue and 3 per code review. From 4 January 2027, days in a row also earn points. Everyone starts from zero each Monday.",
+      "By points earned this week from public GitHub work: 3 per commit, 5 per pull request, 2 per issue and 3 per code review. From 4 January 2027, days in a row also earn points, and work past the weekly limits earns a small bonus. Everyone starts from zero each Monday.",
     link: ["See every ranking factor", "/ranking-factors"],
   },
   {

@@ -1,14 +1,14 @@
 import { github, placeholder, type Env } from "./github";
 import { today, weeks, weekStart } from "./weeks";
 import type { Source } from "./saved";
-import { RULES, weekFrom } from "../app/points";
+import { limit, RULES, weekFrom } from "../app/points";
 
 const field = (name: string) => `(d.profile->>'${name}')`;
 const DORMANT = "json_extract(d.profile,'$.dormant') IS";
 const PERSON =
   "'login',d.login,'id',d.gid,'name',d.profile->>'name','languages',json(coalesce(d.profile->'top_languages','[]')),'verified',d.source='joined'";
-const counted = ({ key, max }: (typeof RULES)[number]) =>
-  max ? `min(t.${key},${max})` : `t.${key}`;
+const counted = (r: (typeof RULES)[number], week: string) =>
+  limit(r, week) ? `min(t.${r.key},${limit(r, week)})` : `t.${r.key}`;
 const ZEROS = JSON.stringify(RULES.map(() => 0));
 // Everyone who isn't dormant, with this week's race. Only people with points in either week are ranked, and every join is
 // on an index: D1 counts each row it touches, and a window function or a join on a subquery over everyone touches far more.
@@ -19,7 +19,7 @@ function ranking(now: number) {
   const last = weekStart(now, 1);
   const people = (place: string, was: string, from: string) => ({
     person: `json_object(${PERSON},'points',coalesce(t.points,0),${RULES.map(({ key }) => `'${key}',coalesce(t.${key},0)`).join()},
-'counted',json(iif(t.gid IS NULL,'${ZEROS}',json_array(${RULES.map(counted).join()}))),'gained',iif(t.day='${today(now)}',max(t.points-t.start,0),0),
+'counted',json(iif(t.gid IS NULL,'${ZEROS}',json_array(${RULES.map((r) => counted(r, week)).join()}))),'gained',iif(t.day='${today(now)}',max(t.points-t.start,0),0),
 'race',json_array(coalesce(t.points,0),coalesce(l.points,0)),'rank',${place},'was',${was})`,
     from: `FROM ${from} LEFT JOIN weekly t ON t.week='${week}' AND t.gid=d.gid LEFT JOIN weekly l ON l.week='${last}' AND l.gid=d.gid WHERE ${LISTED}`,
   });
